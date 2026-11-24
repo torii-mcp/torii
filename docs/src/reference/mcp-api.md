@@ -124,12 +124,16 @@ Em `aws_profile`, o enum contém apenas aliases humanos. O profile AWS, a conta 
     "exit_code": 0,
     "stdout": "...",
     "stderr": "",
-    "truncated": false
+    "truncated": false,
+    "encoding": "utf-8",
+    "lossy": false
   }
 }
 ```
 
 `target` é omitido para providers simples. `execution` é omitido quando a decisão nega a chamada. Falhas operacionais são devolvidas como tool result estruturado com `isError`; um exit code não zero do CLI continua sendo um resultado normal de execução.
+
+`encoding` diz como `stdout` e `stderr` foram lidos: `utf-8` ou, no Windows, a página ANSI do sistema (`cp1252`) quando o programa não escreveu UTF-8; se as duas streams diferem, vale a que precisou da página ANSI. `lossy: true` indica bytes que não couberam em nenhuma das duas e chegaram trocados por `�` (`�`): o texto original se perdeu e não deve ser usado como cópia exata, por exemplo para gerar backup, template ou patch. Ver [Codificação da saída](../concepts/execution-flow.md#codificação-da-saída).
 
 ## Lifecycle
 

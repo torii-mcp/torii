@@ -60,7 +60,17 @@ Antes do launch, o lease é conferido uma última vez, com a mesma regra: vencid
 
 ## 5. Resultado
 
-Torii devolve provider, target quando aplicável, decisão e, quando houve execução, exit code, stdout, stderr e indicador de truncamento. Exit code diferente de zero pertence ao provider e continua visível no resultado.
+Torii devolve provider, target quando aplicável, decisão e, quando houve execução, exit code, stdout, stderr, indicador de truncamento e a codificação em que a saída foi lida. Exit code diferente de zero pertence ao provider e continua visível no resultado.
+
+### Codificação da saída
+
+A saída de todo provider passa pelo mesmo leitor no runtime; nenhum pacote declara encoding e nenhum provider tem código próprio para isso. Cada stream (stdout e stderr) é lida assim:
+
+1. bytes que formam UTF-8 válido são lidos como UTF-8 (`encoding: "utf-8"`);
+2. senão, no Windows, são lidos na página de código ANSI do sistema, por exemplo `encoding: "cp1252"`, que é o que um programa escreve num pipe quando não escolhe outra coisa, Python incluído;
+3. só bytes que não cabem em nenhuma das duas viram `�`, e o resultado traz `lossy: true`.
+
+Para que o caso 1 seja o comum, o filho recebe `PYTHONUTF8=1` e `PYTHONIOENCODING=utf-8`: a AWS CLI e a Azure CLI passam a escrever UTF-8, que guarda qualquer caractere. É um pedido, não uma garantia. A Snowflake CLI, por exemplo, é lançada pelo pyapp com o Python em modo isolado (`-I`), que ignora essas variáveis; a saída dela chega em cp1252 e é lida pelo caso 2, sem perda para texto em português. Um caractere que a página ANSI não representa já sai perdido do próprio programa (normalmente como `?`), antes de chegar ao Torii.
 
 ## Registro
 

@@ -200,7 +200,7 @@ reauth, kill, instalação, edição de política ou ativação de target. Ver
 ## Ler a decisão e a auditoria
 
 A resposta traz `decision.result`, `decision.source` e, quando executou, `execution` com
-`exit_code`, `stdout`, `stderr` e `truncated`. Toda chamada fica registrada, cifrada, em
+`exit_code`, `stdout`, `stderr`, `truncated`, `encoding` e `lossy`. Toda chamada fica registrada, cifrada, em
 `<raiz>/audit.db`:
 
 ```powershell
@@ -262,6 +262,7 @@ Ver [Personalizar as janelas](../guides/appearance.md).
 | muitos aliases ativos | `target status`, depois `target clear` ou ativar sem `--add` |
 | conta divergente em `aws_profile` | autentique o profile e confira `torii target show` |
 | `execution.truncated: true` | saída acima de `max_output_bytes` em `settings.yaml` |
+| `execution.lossy: true` | CLI escreveu fora de UTF-8 e da página ANSI; veja `.env` do provider |
 
 Casos completos em [Solução de problemas](../operations/troubleshooting.md).
 

@@ -44,6 +44,10 @@ O provider não possui coleta gerenciada. Renove a sessão pelo CLI humano ou pe
 
 `execution.truncated: true` indica que stdout e/ou stderr excederam `max_output_bytes`. Aumente o limite com cautela ou restrinja a consulta no provider.
 
+## Acentos trocados por `�`
+
+`execution.lossy: true` indica que o CLI escreveu bytes que não são UTF-8 nem estão na página ANSI do Windows (ver [Codificação da saída](../concepts/execution-flow.md#codificação-da-saída)). Confira se o `.env` do provider ou do target não sobrescreve `PYTHONUTF8` ou `PYTHONIOENCODING` e se o CLI tem opção própria de encoding. Um `?` no lugar do acento, com `lossy: false`, vem do próprio dado no provider ou de um caractere que a página ANSI não representa, não da leitura do Torii.
+
 ## `dlltool.exe` ou `as.exe` ausente
 
 No Windows GNU, coloque uma distribuição MinGW-w64 completa no `PATH` durante build/test.

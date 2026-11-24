@@ -77,7 +77,7 @@ Quando o nome resolve para um wrapper `.bat` ou `.cmd`, o Windows não tem como 
 
 ## Ambiente herdado
 
-O processo filho herda o ambiente do processo Torii e recebe por cima `.env` e a sessão do provider. O Torii não chama `env_clear`. Portanto:
+O processo filho herda o ambiente do processo Torii e recebe por cima `PYTHONUTF8=1` e `PYTHONIOENCODING=utf-8`, depois `.env` e a sessão do provider. O Torii não chama `env_clear`. As duas variáveis pedem UTF-8 aos CLIs em Python; veja [Codificação da saída](execution-flow.md#codificação-da-saída). Portanto:
 
 - não inicie o servidor com segredos globais desnecessários;
 - use variáveis como `AZURE_CONFIG_DIR` e `CLOUDSDK_CONFIG` no `.env` do provider quando o CLI suportar isolamento;

@@ -421,6 +421,8 @@ mod tests {
             stdout: stdout.into(),
             stderr: stderr.into(),
             truncated: false,
+            encoding: "utf-8".into(),
+            lossy: false,
         })
     }
 

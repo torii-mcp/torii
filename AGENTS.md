@@ -41,6 +41,7 @@ O repositório irmão `../awsgate` é somente referência. Nunca edite, formate,
 16. Targets começam inativos; alias anunciado não concede acesso. O lease humano temporário é verificado depois do deny explícito e antes de grants, ambiente ou autenticação.
 17. Lease de target é vinculado ao binding, relido do disco e atualizado com revisão/lock; uma aprovação aberta antes de `target clear` não pode restaurá-lo.
 18. Não crie uma abstração genérica antes de dois providers reais demonstrarem a necessidade.
+19. Provider é declaração, não código: nada de comportamento específico de um provider no motor, e nada que todo provider precisa (codificação da saída, limite de saída, execução sem shell) fica a cargo do pacote. A saída de qualquer provider é decodificada pelo runtime de um só jeito: UTF-8 quando válida; senão, no Windows, a página ANSI do sistema; nunca troca calada por `�` (o resultado diz `encoding` e `lossy`).
 
 ## Mapa do código
 

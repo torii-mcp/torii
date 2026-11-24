@@ -13,6 +13,12 @@ pub struct ExecutionResult {
     pub stdout: String,
     pub stderr: String,
     pub truncated: bool,
+    /// How the output bytes were read: `utf-8`, or the Windows ANSI code page
+    /// (`cp1252`, say) when the program did not write UTF-8.
+    pub encoding: String,
+    /// Some bytes fit no encoding Torii tried and are now U+FFFD. The original
+    /// text is lost, so whoever reads it must not take it as exact.
+    pub lossy: bool,
 }
 
 pub struct RunningCommand {
@@ -31,14 +37,22 @@ impl RunningCommand {
                 program: self.program,
                 source,
             })?;
-        let (stdout, stdout_cut) = bounded_text(&output.stdout, self.max_output_bytes);
-        let remaining = self.max_output_bytes.saturating_sub(stdout.len());
-        let (stderr, stderr_cut) = bounded_text(&output.stderr, remaining);
+        let stdout = bounded_text(&output.stdout, self.max_output_bytes);
+        let remaining = self.max_output_bytes.saturating_sub(stdout.kept);
+        let stderr = bounded_text(&output.stderr, remaining);
+        // A stream that fell back names the fallback: that is the news.
+        let encoding = if stdout.encoding == UTF8 {
+            stderr.encoding
+        } else {
+            stdout.encoding
+        };
         Ok(ExecutionResult {
             exit_code: output.status.code().unwrap_or(SIGNAL_EXIT),
-            stdout,
-            stderr,
-            truncated: stdout_cut || stderr_cut,
+            truncated: stdout.cut || stderr.cut,
+            encoding,
+            lossy: stdout.lossy || stderr.lossy,
+            stdout: stdout.text,
+            stderr: stderr.text,
         })
     }
 }
@@ -102,6 +116,7 @@ pub fn spawn_command_with_removed_env(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    force_utf8_output(&mut command);
     remove_environment(&mut command, removed_env);
     command.envs(persistent_env.iter().cloned());
     command.envs(auth_env.iter().cloned());
@@ -151,6 +166,7 @@ pub async fn validate_command_with_removed_env(
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    force_utf8_output(&mut command);
     remove_environment(&mut command, removed_env);
     command.envs(persistent_env.iter().cloned());
     command.envs(auth_env.iter().cloned());
@@ -194,15 +210,140 @@ pub fn interpolate_environment(
         .collect()
 }
 
-fn bounded_text(bytes: &[u8], limit: usize) -> (String, bool) {
-    if bytes.len() <= limit {
-        return (String::from_utf8_lossy(bytes).into_owned(), false);
+/// Python CLIs write to a pipe in the locale encoding, which on Windows is the
+/// ANSI code page (cp1252): each accented letter would reach Torii as a single
+/// byte that is not UTF-8. These variables ask Python for UTF-8, which also keeps
+/// characters the code page cannot hold. They are a request, not a guarantee: a
+/// launcher that starts Python isolated (`-I`, as pyapp does for the Snowflake
+/// CLI) ignores them, and `bounded_text` covers that case. Programs that are not
+/// Python ignore them too, and a provider `.env`, applied afterwards, can still
+/// override them.
+const UTF8_OUTPUT_ENV: [(&str, &str); 2] = [("PYTHONUTF8", "1"), ("PYTHONIOENCODING", "utf-8")];
+
+fn force_utf8_output(command: &mut Command) {
+    command.envs(UTF8_OUTPUT_ENV);
+}
+
+const UTF8: &str = "utf-8";
+
+struct BoundedText {
+    text: String,
+    /// Bytes of the original output behind `text`, to share the output limit.
+    kept: usize,
+    cut: bool,
+    encoding: String,
+    lossy: bool,
+}
+
+/// Reads at most `limit` bytes of a provider's output. Every provider goes
+/// through here, so no provider needs encoding settings of its own:
+///
+/// 1. output that is valid UTF-8 is read as UTF-8;
+/// 2. otherwise, on Windows, it is read in the ANSI code page, which is what a
+///    program writes to a pipe when it does not choose (Python included);
+/// 3. only bytes that fit neither become U+FFFD, and `lossy` says so.
+///
+/// A cut never splits a UTF-8 character.
+fn bounded_text(bytes: &[u8], limit: usize) -> BoundedText {
+    let utf8 = std::str::from_utf8(bytes).is_ok();
+    let cut = bytes.len() > limit;
+    let mut end = bytes.len().min(limit);
+    if cut && utf8 {
+        // Step back to the start of the character the limit falls in.
+        while end > 0 && is_continuation(bytes[end]) {
+            end -= 1;
+        }
     }
-    let mut end = limit.min(bytes.len());
-    while end > 0 && std::str::from_utf8(&bytes[..end]).is_err() {
-        end -= 1;
+    let kept = &bytes[..end];
+    let (text, encoding, lossy) = if utf8 {
+        (decode_utf8(kept), UTF8.to_string(), false)
+    } else {
+        match ansi::decode(kept) {
+            Some((text, encoding)) => (text, encoding, false),
+            None => (decode_utf8(kept), UTF8.to_string(), true),
+        }
+    };
+    BoundedText {
+        text,
+        kept: end,
+        cut,
+        encoding,
+        lossy,
     }
-    (String::from_utf8_lossy(&bytes[..end]).into_owned(), true)
+}
+
+fn decode_utf8(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+fn is_continuation(byte: u8) -> bool {
+    byte & 0b1100_0000 == 0b1000_0000
+}
+
+#[cfg(windows)]
+mod ansi {
+    use windows_sys::Win32::Globalization::{GetACP, MultiByteToWideChar, MB_ERR_INVALID_CHARS};
+
+    const CP_UTF8: u32 = 65001;
+
+    /// Decodes `bytes` in the system ANSI code page, naming it (`cp1252`).
+    /// `None` when that code page is UTF-8 itself, or the bytes are not valid in
+    /// it either.
+    pub fn decode(bytes: &[u8]) -> Option<(String, String)> {
+        // SAFETY: GetACP takes no arguments and only reads system settings.
+        let code_page = unsafe { GetACP() };
+        if code_page == CP_UTF8 {
+            return None;
+        }
+        let name = format!("cp{code_page}");
+        if bytes.is_empty() {
+            return Some((String::new(), name));
+        }
+        let length = i32::try_from(bytes.len()).ok()?;
+        // SAFETY: the input pointer and length describe `bytes`; a null output
+        // with size 0 asks only for the size needed.
+        let needed = unsafe {
+            MultiByteToWideChar(
+                code_page,
+                MB_ERR_INVALID_CHARS,
+                bytes.as_ptr(),
+                length,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        let capacity = usize::try_from(needed).ok().filter(|size| *size > 0)?;
+        let mut wide = vec![0u16; capacity];
+        // SAFETY: `wide` holds exactly `needed` UTF-16 units, as asked above.
+        let written = unsafe {
+            MultiByteToWideChar(
+                code_page,
+                MB_ERR_INVALID_CHARS,
+                bytes.as_ptr(),
+                length,
+                wide.as_mut_ptr(),
+                needed,
+            )
+        };
+        wide.truncate(usize::try_from(written).ok().filter(|size| *size > 0)?);
+        Some((String::from_utf16_lossy(&wide), name))
+    }
+
+    /// The system ANSI code page, for tests that depend on it.
+    #[cfg(test)]
+    pub fn code_page() -> u32 {
+        // SAFETY: as above.
+        unsafe { GetACP() }
+    }
+}
+
+#[cfg(not(windows))]
+mod ansi {
+    /// Outside Windows the locale is UTF-8 in practice: there is no second
+    /// encoding to try.
+    pub fn decode(_bytes: &[u8]) -> Option<(String, String)> {
+        None
+    }
 }
 
 fn remove_environment(command: &mut Command, removed_env: &[&str]) {
@@ -374,9 +515,109 @@ mod tests {
 
     #[test]
     fn output_truncation_keeps_utf8_valid() {
-        let (value, cut) = bounded_text("ábc".as_bytes(), 3);
-        assert_eq!(value, "áb");
-        assert!(cut);
+        let bounded = bounded_text("ábc".as_bytes(), 3);
+        assert_eq!(bounded.text, "áb");
+        assert_eq!(bounded.encoding, "utf-8");
+        assert!(bounded.cut && !bounded.lossy);
+
+        let bounded = bounded_text("aá".as_bytes(), 2);
+        assert_eq!(bounded.text, "a");
+        assert_eq!(bounded.kept, 1);
+        assert!(bounded.cut && !bounded.lossy);
+    }
+
+    /// What a Python CLI launched isolated writes to a pipe on Windows: cp1252,
+    /// where `ç` is 0xE7 and `ã` is 0xE3. It must reach the agent as written.
+    #[cfg(windows)]
+    #[test]
+    fn ansi_output_is_read_in_the_ansi_code_page() {
+        if ansi::code_page() != 1252 {
+            return; // The bytes below are cp1252; another code page reads them otherwise.
+        }
+        let bounded = bounded_text(b"Extra\xe7\xe3o Paralela", 64);
+        assert_eq!(bounded.text, "Extração Paralela");
+        assert_eq!(bounded.encoding, "cp1252");
+        assert!(!bounded.lossy && !bounded.cut);
+
+        // A cut in ANSI output is a plain byte count: no character spans bytes.
+        let bounded = bounded_text(b"m\xe1quina", 2);
+        assert_eq!(bounded.text, "má");
+        assert!(bounded.cut && !bounded.lossy);
+    }
+
+    /// Where no second encoding exists, bytes that are not UTF-8 are replaced
+    /// and the result says so, instead of passing an altered text as exact.
+    #[cfg(not(windows))]
+    #[test]
+    fn output_that_fits_no_encoding_is_reported_as_lossy() {
+        let bounded = bounded_text(b"Extra\xe7\xe3o", 64);
+        assert_eq!(bounded.text, "Extra\u{FFFD}\u{FFFD}o");
+        assert_eq!(bounded.encoding, "utf-8");
+        assert!(bounded.lossy);
+    }
+
+    /// stdout and stderr are read each on its own, and the result names the
+    /// fallback whichever stream needed it.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn each_stream_is_decoded_on_its_own() {
+        if ansi::code_page() != 1252 {
+            return;
+        }
+        let temp = tempfile::TempDir::new().unwrap();
+        let ansi_file = temp.path().join("ansi.txt");
+        std::fs::write(&ansi_file, b"m\xe1quina\r\n").unwrap();
+        let utf8_file = temp.path().join("utf8.txt");
+        std::fs::write(&utf8_file, "inicialização\r\n").unwrap();
+        let wrapper = temp.path().join("mixed.cmd");
+        std::fs::write(
+            &wrapper,
+            format!(
+                "@echo off\r\ntype \"{}\"\r\ntype \"{}\" 1>&2\r\n",
+                ansi_file.display(),
+                utf8_file.display()
+            ),
+        )
+        .unwrap();
+        let program = wrapper.to_string_lossy().to_string();
+
+        let result = run_command(&program, &[], &[], &[], &[], 64 * 1024)
+            .await
+            .unwrap();
+
+        assert_eq!(result.stdout.trim(), "máquina");
+        assert_eq!(result.stderr.trim(), "inicialização");
+        assert_eq!(result.encoding, "cp1252");
+        assert!(!result.lossy);
+    }
+
+    /// The child is asked for UTF-8, and the provider `.env` keeps the last word.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn the_child_is_asked_for_utf8_output() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let wrapper = temp.path().join("env.cmd");
+        std::fs::write(
+            &wrapper,
+            "@echo off\r\necho UTF8=%PYTHONUTF8% IO=%PYTHONIOENCODING%\r\n",
+        )
+        .unwrap();
+        let program = wrapper.to_string_lossy().to_string();
+
+        let result = run_command(&program, &[], &[], &[], &[], 64 * 1024)
+            .await
+            .unwrap();
+        assert!(
+            result.stdout.contains("UTF8=1 IO=utf-8"),
+            "{:?}",
+            result.stdout
+        );
+
+        let overridden = [("PYTHONIOENCODING".to_string(), "utf-16".to_string())];
+        let result = run_command(&program, &[], &[], &overridden, &[], 64 * 1024)
+            .await
+            .unwrap();
+        assert!(result.stdout.contains("IO=utf-16"), "{:?}", result.stdout);
     }
 
     #[test]
