@@ -27,8 +27,8 @@ pub(super) enum Shell {
     Bash,
     Zsh,
     Fish,
-    PowerShell,
-    WindowsPowerShell,
+    PowerShell7,
+    WindowsPowerShell5,
 }
 
 impl Shell {
@@ -36,8 +36,8 @@ impl Shell {
         Shell::Bash,
         Shell::Zsh,
         Shell::Fish,
-        Shell::PowerShell,
-        Shell::WindowsPowerShell,
+        Shell::PowerShell7,
+        Shell::WindowsPowerShell5,
     ];
 
     /// The shells worth mentioning on this system: Windows PowerShell only
@@ -45,7 +45,7 @@ impl Shell {
     pub(super) fn here() -> impl Iterator<Item = Shell> {
         Self::ALL
             .into_iter()
-            .filter(|shell| cfg!(windows) || *shell != Shell::WindowsPowerShell)
+            .filter(|shell| cfg!(windows) || *shell != Shell::WindowsPowerShell5)
     }
 
     pub(super) fn name(self) -> &'static str {
@@ -53,8 +53,8 @@ impl Shell {
             Shell::Bash => "bash",
             Shell::Zsh => "zsh",
             Shell::Fish => "fish",
-            Shell::PowerShell => "PowerShell 7",
-            Shell::WindowsPowerShell => "Windows PowerShell",
+            Shell::PowerShell7 => "PowerShell 7",
+            Shell::WindowsPowerShell5 => "Windows PowerShell",
         }
     }
 
@@ -63,8 +63,8 @@ impl Shell {
             Shell::Bash => "bash",
             Shell::Zsh => "zsh",
             Shell::Fish => "fish",
-            Shell::PowerShell => "pwsh",
-            Shell::WindowsPowerShell => "powershell",
+            Shell::PowerShell7 => "pwsh",
+            Shell::WindowsPowerShell5 => "powershell",
         }
     }
 
@@ -115,7 +115,7 @@ impl Shell {
                 FISH,
                 None,
             ),
-            Shell::PowerShell | Shell::WindowsPowerShell => {
+            Shell::PowerShell7 | Shell::WindowsPowerShell5 => {
                 let script = torii_dir.join("torii.ps1");
                 let body = format!(". {}", ps_quote(&script));
                 Setup::new(script, POWERSHELL, Some((self.profile(), body)))
@@ -141,14 +141,19 @@ impl Shell {
             .filter(|path| !path.is_empty())
             .map(PathBuf::from);
         reported.or_else(|| match self {
-            Shell::WindowsPowerShell => dirs::document_dir().map(|docs| {
+            Shell::WindowsPowerShell5 => dirs::document_dir().map(|docs| {
                 docs.join("WindowsPowerShell")
                     .join("Microsoft.PowerShell_profile.ps1")
             }),
-            _ if cfg!(windows) => dirs::document_dir()
-                .map(|docs| docs.join("PowerShell").join("Microsoft.PowerShell_profile.ps1")),
-            _ => config_home()
-                .map(|config| config.join("powershell").join("Microsoft.PowerShell_profile.ps1")),
+            _ if cfg!(windows) => dirs::document_dir().map(|docs| {
+                docs.join("PowerShell")
+                    .join("Microsoft.PowerShell_profile.ps1")
+            }),
+            _ => config_home().map(|config| {
+                config
+                    .join("powershell")
+                    .join("Microsoft.PowerShell_profile.ps1")
+            }),
         })
     }
 }
@@ -170,7 +175,11 @@ pub(super) enum Outcome {
 }
 
 impl Setup {
-    fn new(script: PathBuf, content: &'static str, startup: Option<(Option<PathBuf>, String)>) -> Self {
+    fn new(
+        script: PathBuf,
+        content: &'static str,
+        startup: Option<(Option<PathBuf>, String)>,
+    ) -> Self {
         Self {
             script,
             content,
@@ -183,7 +192,8 @@ impl Setup {
     }
 
     pub(super) fn current(&self) -> bool {
-        let script = std::fs::read(&self.script).is_ok_and(|bytes| bytes == self.content.as_bytes());
+        let script =
+            std::fs::read(&self.script).is_ok_and(|bytes| bytes == self.content.as_bytes());
         let startup = match &self.startup {
             None => true,
             Some((Some(path), body)) => {

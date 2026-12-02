@@ -840,11 +840,20 @@ mod tests {
 
         let second = open_for_test(&path, &key);
         release.join().unwrap();
-        assert_eq!(second.all().unwrap().len(), 1, "the record must still be there");
+        assert_eq!(
+            second.all().unwrap().len(),
+            1,
+            "the record must still be there"
+        );
         let aside = std::fs::read_dir(temp.path())
             .unwrap()
             .filter_map(|entry| entry.ok())
-            .filter(|entry| entry.file_name().to_string_lossy().ends_with(".unreadable.db"))
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .ends_with(".unreadable.db")
+            })
             .count();
         assert_eq!(aside, 0, "a busy log must not be set aside");
     }

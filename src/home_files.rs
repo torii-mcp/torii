@@ -58,7 +58,8 @@ pub(crate) fn on_path(program: &str) -> bool {
 #[cfg(unix)]
 fn is_executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt as _;
-    std::fs::metadata(path).is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+    std::fs::metadata(path)
+        .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
 }
 
 #[cfg(not(unix))]
@@ -87,13 +88,15 @@ pub(crate) fn with_block(text: &str, body: &str) -> String {
 /// that set it apart. `None` when there is no block.
 pub(crate) fn without_block(text: &str) -> Option<String> {
     let (start, end) = block_range(text)?;
-    let before = text[..start].strip_suffix('\n').map_or(&text[..start], |head| {
-        if head.ends_with('\n') || head.is_empty() {
-            head
-        } else {
-            &text[..start]
-        }
-    });
+    let before = text[..start]
+        .strip_suffix('\n')
+        .map_or(&text[..start], |head| {
+            if head.ends_with('\n') || head.is_empty() {
+                head
+            } else {
+                &text[..start]
+            }
+        });
     Some(format!("{before}{}", &text[end..]))
 }
 
@@ -156,6 +159,9 @@ mod tests {
     fn a_block_in_the_middle_keeps_what_follows() {
         let rc = "a\n\n# >>> torii autocomplete >>>\nx\n# <<< torii autocomplete <<<\nb\n";
         assert_eq!(without_block(rc).unwrap(), "a\nb\n");
-        assert_eq!(with_block("", "x"), "# >>> torii autocomplete >>>\nx\n# <<< torii autocomplete <<<\n");
+        assert_eq!(
+            with_block("", "x"),
+            "# >>> torii autocomplete >>>\nx\n# <<< torii autocomplete <<<\n"
+        );
     }
 }

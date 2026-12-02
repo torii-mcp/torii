@@ -331,17 +331,29 @@ mod tests {
 
     #[test]
     fn completes_values_defined_in_code() {
-        assert_eq!(offer(&["config", "theme", "set"], ""), ["dark", "light", "nord"]);
+        assert_eq!(
+            offer(&["config", "theme", "set"], ""),
+            ["dark", "light", "nord"]
+        );
         assert!(offer(&["config", "fbc", "set"], "sal").contains(&"salvia".to_owned()));
-        assert_eq!(offer(&["config", "log-output", "set"], ""), ["full", "none"]);
+        assert_eq!(
+            offer(&["config", "log-output", "set"], ""),
+            ["full", "none"]
+        );
         assert_eq!(offer(&["agent", "install"], "cl"), ["claude"]);
     }
 
     #[test]
     fn flags_complete_after_a_dash_and_take_their_values() {
         assert_eq!(offer(&["desktop", "install"], "-"), ["--detected"]);
-        assert_eq!(offer(&["target", "activate", "kubectl", "dev"], "--"), ["--for", "--add"]);
-        assert_eq!(offer(&["log", "search", "--provider"], ""), ["aws", "kubectl"]);
+        assert_eq!(
+            offer(&["target", "activate", "kubectl", "dev"], "--"),
+            ["--for", "--add"]
+        );
+        assert_eq!(
+            offer(&["log", "search", "--provider"], ""),
+            ["aws", "kubectl"]
+        );
         assert_eq!(offer(&["log", "export", "--format"], ""), ["json", "md"]);
         assert!(offer(&["target", "activate", "kubectl", "dev", "--for"], "").is_empty());
         assert_eq!(offer(&["log", "tail", "--follow"], "-"), ["-n"]);
@@ -349,7 +361,10 @@ mod tests {
 
     #[test]
     fn flags_stay_out_of_the_way_until_a_dash() {
-        assert_eq!(offer(&["target", "activate", "kubectl"], ""), ["dev", "prd"]);
+        assert_eq!(
+            offer(&["target", "activate", "kubectl"], ""),
+            ["dev", "prd"]
+        );
     }
 
     #[test]

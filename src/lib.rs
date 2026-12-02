@@ -1,10 +1,10 @@
 pub mod agents;
 pub mod app;
 pub mod audit;
+pub mod completion;
 pub mod config;
 pub mod config_cli;
 pub mod console;
-pub mod completion;
 pub mod control;
 pub mod core;
 #[cfg(target_os = "linux")]

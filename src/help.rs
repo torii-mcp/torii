@@ -214,7 +214,6 @@ Providers, policy, targets, grants and credentials are untouched. Restart any ag
 mod tests {
     use super::{nearest, request, text, COMMANDS};
 
-
     fn ask(words: &[&str]) -> Option<&'static str> {
         request(
             &words

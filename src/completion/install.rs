@@ -30,7 +30,8 @@ pub(super) fn run(detected_only: bool) -> Result<()> {
         }
     }
     if offered.is_empty() {
-        let _ = cliclack::outro("Nothing to set up: none of bash, zsh, fish or PowerShell is here.");
+        let _ =
+            cliclack::outro("Nothing to set up: none of bash, zsh, fish or PowerShell is here.");
         return Ok(());
     }
 
