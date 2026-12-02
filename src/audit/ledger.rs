@@ -73,6 +73,11 @@ impl Ledger {
     /// The audit database of this configuration root, with this machine's key.
     pub fn open(paths: &ConfigPaths) -> Result<Self, String> {
         let key = key::load(paths)?;
+        // Opening runs one at a time: a server reading a log another is still
+        // creating sees a half-written file that looks like a wrong key, and
+        // switching to WAL needs the file to itself. Once open, WAL lets every
+        // server write at the same time.
+        let _lock = key::exclusive(paths)?;
         Self::open_at(&paths.audit_db(), &key)
     }
 
@@ -99,6 +104,11 @@ impl Ledger {
             Opening::Failed(format!("cannot open {}: {error}", path.display()))
         };
         let connection = Connection::open(path).map_err(failed)?;
+        // Several servers open the log at once: wait for one that holds it
+        // instead of failing, from the very first read on.
+        connection
+            .busy_timeout(std::time::Duration::from_secs(10))
+            .map_err(failed)?;
         // The cipher is chosen before the key and the key before anything is
         // read. The key is 256 random bits already, so a single key
         // derivation round adds nothing to it.
@@ -108,22 +118,20 @@ impl Ledger {
                 key.hex()
             ))
             .map_err(failed)?;
-        // The first read is where a wrong key shows.
-        if connection
-            .query_row("SELECT count(*) FROM sqlite_master", [], |row| {
-                row.get::<_, i64>(0)
-            })
-            .is_err()
-        {
-            return Err(Opening::WrongKey);
+        // The first read is where a wrong key shows, as "not a database". Any
+        // other failure, such as the log being busy, is not a reason to set
+        // the file aside: that would hide every record in it.
+        match connection.query_row("SELECT count(*) FROM sqlite_master", [], |row| {
+            row.get::<_, i64>(0)
+        }) {
+            Ok(_) => {}
+            Err(error) if is_not_a_database(&error) => return Err(Opening::WrongKey),
+            Err(error) => return Err(failed(error)),
         }
         connection
-            .busy_timeout(std::time::Duration::from_secs(10))
-            .and_then(|()| {
-                connection.execute_batch(
-                    "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;",
-                )
-            })
+            .execute_batch(
+                "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;",
+            )
             .and_then(|()| connection.execute_batch(SCHEMA))
             .map_err(failed)?;
         Ok(Self { connection })
@@ -426,6 +434,16 @@ fn to_u64(value: i64) -> u64 {
 
 fn sql(error: rusqlite::Error) -> String {
     error.to_string()
+}
+
+/// Whether SQLite refused the file as not being a database: what a wrong key,
+/// or a file that is not SQLite at all, looks like.
+fn is_not_a_database(error: &rusqlite::Error) -> bool {
+    matches!(
+        error,
+        rusqlite::Error::SqliteFailure(failure, _)
+            if failure.code == rusqlite::ErrorCode::NotADatabase
+    )
 }
 
 /// Move a database that does not open beside itself, with its WAL files.
@@ -793,6 +811,42 @@ mod tests {
         // The first key still opens what was set aside.
         let kept = open_for_test(&temp.path().join(&aside[0]), &test_key(1));
         assert_eq!(kept.all().unwrap().len(), 1);
+    }
+
+    /// Another server holding the log while this one opens it is not a wrong
+    /// key: the opening waits for it, and nothing is set aside.
+    #[test]
+    fn a_busy_database_is_waited_for_not_set_aside() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let path = temp.path().join("audit.db");
+        let key = test_key(1);
+        let first = open_for_test(&path, &key);
+        first.insert_call(&record(1, &["get"])).unwrap();
+        drop(first);
+
+        // A rollback-journal exclusive lock blocks even readers.
+        let holder = Connection::open(&path).unwrap();
+        holder
+            .execute_batch(&format!(
+                "PRAGMA cipher = 'chacha20'; PRAGMA kdf_iter = 1; PRAGMA hexkey = '{}';\
+                 PRAGMA journal_mode = DELETE; BEGIN EXCLUSIVE;",
+                key.hex()
+            ))
+            .unwrap();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            holder.execute_batch("COMMIT;").unwrap();
+        });
+
+        let second = open_for_test(&path, &key);
+        release.join().unwrap();
+        assert_eq!(second.all().unwrap().len(), 1, "the record must still be there");
+        let aside = std::fs::read_dir(temp.path())
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_name().to_string_lossy().ends_with(".unreadable.db"))
+            .count();
+        assert_eq!(aside, 0, "a busy log must not be set aside");
     }
 
     #[test]

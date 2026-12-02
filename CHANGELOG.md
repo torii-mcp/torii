@@ -124,6 +124,12 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 
 ### Corrigido
 
+- A auditoria podia **esconder registros** quando vários servidores MCP abriam o log ao mesmo
+  tempo: um banco ocupado, ou ainda sendo criado por outro servidor, era tomado por "chave
+  errada", movido para `audit-*.unreadable.db` e trocado por um log novo e vazio. Agora a
+  abertura espera o banco ocupado e roda um servidor por vez; só um arquivo que de fato não abre
+  com a chave da máquina é posto de lado. Um `.unreadable.db` deixado por esse defeito ainda
+  abre com a chave da máquina.
 - Linux: as janelas não mudavam de tamanho. O winit trava o mínimo e o máximo no tamanho inicial
   de uma janela não redimensionável, o Wayland não informa a posição de que a medida dependia, e
   o GNOME desfazia o pedido com um `configure` próprio. Agora os limites acompanham o tamanho, a

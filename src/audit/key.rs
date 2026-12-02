@@ -60,16 +60,8 @@ pub(super) fn load(paths: &ConfigPaths) -> Result<Key, String> {
     if let Some(key) = cached(&root) {
         return Ok(key);
     }
-    paths.ensure().map_err(|error| error.to_string())?;
     // Two Torii processes starting together must not both create a key.
-    let lock = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(paths.audit_lock())
-        .map_err(|error| format!("cannot open {}: {error}", paths.audit_lock().display()))?;
-    lock.lock()
-        .map_err(|error| format!("cannot lock {}: {error}", paths.audit_lock().display()))?;
+    let _lock = exclusive(paths)?;
     let key = if std::env::var_os("TORII_AUDIT_KEYSTORE").is_some_and(|value| value == "file") {
         from_file(paths)?
     } else {
@@ -81,6 +73,22 @@ pub(super) fn load(paths: &ConfigPaths) -> Result<Key, String> {
         .get_or_insert_with(HashMap::new)
         .insert(root, key.clone());
     Ok(key)
+}
+
+/// Hold the audit lock of this configuration root until the returned file is
+/// dropped. It serializes, between processes and threads alike, what must not
+/// happen twice at once: creating the key, and opening (or creating) the log.
+pub(super) fn exclusive(paths: &ConfigPaths) -> Result<std::fs::File, String> {
+    paths.ensure().map_err(|error| error.to_string())?;
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(paths.audit_lock())
+        .map_err(|error| format!("cannot open {}: {error}", paths.audit_lock().display()))?;
+    lock.lock()
+        .map_err(|error| format!("cannot lock {}: {error}", paths.audit_lock().display()))?;
+    Ok(lock)
 }
 
 fn cached(root: &PathBuf) -> Option<Key> {
