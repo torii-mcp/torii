@@ -5,9 +5,9 @@ pub mod config;
 pub mod config_cli;
 pub mod console;
 pub mod control;
+pub mod core;
 #[cfg(target_os = "linux")]
 pub mod desktop;
-pub mod core;
 pub mod error;
 pub mod help;
 pub mod jasper;

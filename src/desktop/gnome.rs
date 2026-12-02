@@ -145,7 +145,10 @@ fn without(list: &str, uuid: &str) -> Option<String> {
     if !items.contains(&uuid) {
         return None;
     }
-    let kept = items.into_iter().filter(|item| *item != uuid).collect::<Vec<_>>();
+    let kept = items
+        .into_iter()
+        .filter(|item| *item != uuid)
+        .collect::<Vec<_>>();
     Some(format(&kept))
 }
 

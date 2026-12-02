@@ -20,7 +20,11 @@ pub(super) fn run() -> Result<()> {
         };
         table.row([
             desktop.name(),
-            if desktop.found() { "found" } else { "not found" },
+            if desktop.found() {
+                "found"
+            } else {
+                "not found"
+            },
             helper,
             enabled,
         ]);

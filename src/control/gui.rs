@@ -373,7 +373,9 @@ fn access_window_height(flow: f32, measured: Option<f32>, monitor_height: Option
     let cap = monitor_height.map_or(ACCESS_MAX_HEIGHT, |monitor| {
         (monitor - ACCESS_SCREEN_MARGIN).max(ACCESS_MAX_HEIGHT)
     });
-    measured.map_or(flow, |measured| measured.max(flow)).min(cap)
+    measured
+        .map_or(flow, |measured| measured.max(flow))
+        .min(cap)
 }
 
 fn suggested_prefix_len(args: &[String]) -> Option<usize> {

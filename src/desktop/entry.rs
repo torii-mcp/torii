@@ -29,9 +29,7 @@ pub(super) fn write(data: &Path) -> Result<()> {
     let exec = std::env::current_exe().ok();
     write_if_changed(&icon, ICON)?;
     write_if_changed(
-        &data
-            .join("applications")
-            .join(format!("{APP_ID}.desktop")),
+        &data.join("applications").join(format!("{APP_ID}.desktop")),
         render(&icon, exec.as_deref()).as_bytes(),
     )?;
     Ok(())
