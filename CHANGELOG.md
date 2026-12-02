@@ -96,6 +96,12 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
   aberta, igual à barra dobrada. **Validar e usar** virou **Validar**, e **Cancelar** foi para a
   esquerda.
 
+- `torii autocomplete install`: completação com Tab no bash, zsh, fish e PowerShell, escolhida
+  numa lista de marcar dos shells encontrados (desmarcar remove). Completa comandos, flags e
+  valores da configuração: providers, aliases de target, temas, cores e agentes. O script de
+  cada shell só devolve a linha ao `torii __complete`, então nunca fica desatualizado. Os
+  instaladores chamam o comando no fim; `torii autocomplete status` mostra o estado.
+
 ### Alterado
 
 - `torii config-dir` virou `torii config dir show`.

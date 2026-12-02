@@ -6,6 +6,8 @@ description = "Controlled MCP execution boundary for infrastructure agents"
 license = "AGPL-3.0-only"
 
 [dependencies]
+# Checklists and messages of the interactive commands (`desktop install`, `autocomplete install`).
+cliclack = "0.3"
 dirs = "5"
 eframe = "0.29"
 arboard = "3"
@@ -41,8 +43,6 @@ keyring = { version = "3", features = ["apple-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3", features = ["async-secret-service", "async-io", "crypto-rust"] }
-# The checklist of `torii desktop install`.
-cliclack = "0.3"
 
 [dev-dependencies]
 assert_matches = "1"

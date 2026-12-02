@@ -62,7 +62,20 @@ main() {
 
     handle_path "$install_dir"
     setup_desktop "${install_dir}/torii"
+    setup_completion "${install_dir}/torii"
     say "Next: torii init, then torii provider install <name>."
+}
+
+# Completação com Tab: com um terminal, o próprio torii pergunta quais shells
+# configurar; sem um, configura os que achar.
+setup_completion() {
+    if [ -t 2 ] && (: </dev/tty) 2>/dev/null; then
+        "$1" autocomplete install </dev/tty ||
+            say "tab completion skipped; run \`torii autocomplete install\` later"
+    else
+        "$1" autocomplete install --detected ||
+            say "tab completion skipped; run \`torii autocomplete install\` later"
+    fi
 }
 
 # Integração com o desktop: só onde há GNOME ou KDE. Com um terminal, o próprio

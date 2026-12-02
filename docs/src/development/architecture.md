@@ -10,6 +10,8 @@ src/
 ├── policy.rs               edição humana validada das políticas
 ├── config_cli/             `torii config`: aparência e preferências de log
 ├── desktop/                `torii desktop` (Linux): entrada .desktop, extensão GNOME e script KWin
+├── completion/             `torii autocomplete` e `torii __complete`: completação com Tab dos shells
+├── home_files.rs           arquivos fora da configuração: escrita idempotente e bloco marcado em rc
 ├── self_upgrade.rs         troca verificada do próprio binário
 ├── agents/codex.rs         integração Codex e guard compartilhado de shell
 ├── agents/portable.rs      adapters JSON: Claude, Gemini, Cursor, Antigravity, opencode, Copilot e pi

@@ -27,6 +27,8 @@ No Linux, o script não mexe no seu shell rc por padrão: ele imprime a linha do
 
 No Linux, quando a máquina tem GNOME ou KDE Plasma, o script termina chamando `torii desktop install`: num terminal ele mostra uma lista de marcar com os desktops encontrados; sem terminal, configura todos os encontrados (`--detected`). Veja [Desktops Linux](../guides/linux-desktops.md).
 
+Nos dois sistemas, o instalador termina com `torii autocomplete install`, que configura a completação com Tab nos shells encontrados. Veja [Completar com Tab](../guides/autocomplete.md).
+
 Para passar opções através do pipe, use `sh -s --`:
 
 ```bash

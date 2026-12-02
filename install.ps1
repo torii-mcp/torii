@@ -154,6 +154,17 @@ try {
     Remove-Item -LiteralPath "$destination.old" -Force -ErrorAction SilentlyContinue
 
     Update-UserPath $InstallDir
+
+    # Completação com Tab: num console, o próprio torii pergunta quais shells
+    # configurar; sem um (pipe, CI), configura os que achar.
+    if ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+        & $destination autocomplete install
+    } else {
+        & $destination autocomplete install --detected
+    }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Step 'tab completion skipped; run `torii autocomplete install` later'
+    }
     Write-Step 'Next: torii init, then torii provider install <name>.'
 } finally {
     Remove-Item -LiteralPath $workdir -Recurse -Force -ErrorAction SilentlyContinue

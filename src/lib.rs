@@ -4,12 +4,14 @@ pub mod audit;
 pub mod config;
 pub mod config_cli;
 pub mod console;
+pub mod completion;
 pub mod control;
 pub mod core;
 #[cfg(target_os = "linux")]
 pub mod desktop;
 pub mod error;
 pub mod help;
+pub(crate) mod home_files;
 pub mod jasper;
 pub mod log_cli;
 pub mod mcp;

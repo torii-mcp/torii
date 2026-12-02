@@ -1,0 +1,11 @@
+#compdef torii
+# Torii tab completion for zsh. Installed by `torii autocomplete install`.
+# It asks `torii` itself for the candidates, so it follows every version.
+local -a candidates
+candidates=("${(@f)$(command torii __complete "--cur=${words[CURRENT]}" "${(@)words[2,CURRENT-1]}" 2>/dev/null)}")
+candidates=(${candidates:#})
+if (( ${#candidates} )); then
+    compadd -- "${candidates[@]}"
+else
+    _files
+fi

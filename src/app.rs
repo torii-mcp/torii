@@ -13,6 +13,11 @@ pub fn run() -> Result<i32> {
     if args.first().map(String::as_str) == Some("__prompt") {
         return Ok(crate::control::gui::run_child());
     }
+    // Asked by the shell on every Tab: no runtime, nothing but candidates.
+    if args.first().map(String::as_str) == Some("__complete") {
+        crate::completion::complete(&args[1..]);
+        return Ok(0);
+    }
     if let [command, agent, config_flag, config_dir] = args.as_slice() {
         if command == "__agent-hook"
             && matches!(
@@ -63,6 +68,10 @@ async fn run_async(args: Vec<String>) -> Result<i32> {
         }
         [command, rest @ ..] if command == "config" => {
             crate::config_cli::run(&paths, rest)?;
+            Ok(0)
+        }
+        [command, rest @ ..] if command == "autocomplete" => {
+            crate::completion::run(rest)?;
             Ok(0)
         }
         #[cfg(target_os = "linux")]

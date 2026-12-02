@@ -13,22 +13,7 @@ pub(super) fn data_home() -> Option<PathBuf> {
         .or_else(|| dirs::home_dir().map(|home| home.join(".local").join("share")))
 }
 
-/// Write `content` to `path` unless it already holds it. Returns whether the
-/// file changed.
-pub(super) fn write_if_changed(path: &Path, content: &[u8]) -> Result<bool> {
-    if std::fs::read(path).is_ok_and(|current| current == content) {
-        return Ok(false);
-    }
-    let write = |source| Error::Write {
-        path: path.to_path_buf(),
-        source,
-    };
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(write)?;
-    }
-    std::fs::write(path, content).map_err(write)?;
-    Ok(true)
-}
+pub(super) use crate::home_files::{on_path, write_if_changed};
 
 /// Whether every file under `dir` already holds what Torii would write.
 pub(super) fn all_current(dir: &Path, files: &[(&str, String)]) -> bool {
@@ -58,17 +43,6 @@ pub(super) fn remove_dir(dir: &Path) -> Result<()> {
     }
 }
 
-/// Whether `program` is an executable file somewhere on `PATH`.
-pub(super) fn on_path(program: &str) -> bool {
-    use std::os::unix::fs::PermissionsExt as _;
-    std::env::var_os("PATH").is_some_and(|path| {
-        std::env::split_paths(&path).any(|dir| {
-            std::fs::metadata(dir.join(program))
-                .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
-        })
-    })
-}
-
 /// Run a desktop tool with its arguments as a vector, never through a shell.
 /// Returns its stdout when it succeeds.
 pub(super) fn run(program: &str, args: &[&str]) -> Option<String> {
@@ -91,16 +65,6 @@ pub(super) fn render(template: &str, values: &[(&str, &str)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn rewrites_only_when_the_content_differs() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("a").join("b.txt");
-        assert!(write_if_changed(&path, b"one").unwrap());
-        assert!(!write_if_changed(&path, b"one").unwrap());
-        assert!(write_if_changed(&path, b"two").unwrap());
-        assert_eq!(std::fs::read(&path).unwrap(), b"two");
-    }
 
     #[test]
     fn renders_every_hole() {
