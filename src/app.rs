@@ -1,5 +1,6 @@
 use crate::audit;
 use crate::config::{env_file, settings, ConfigPaths};
+use crate::console::say;
 use crate::console::Table;
 use crate::core::Invoker;
 use crate::error::{Error, Result};
@@ -229,17 +230,17 @@ async fn run_async(args: Vec<String>) -> Result<i32> {
             let (status, installed) = packages::install(&paths, source).await?;
             match status {
                 InstallStatus::Created => {
-                    eprintln!(
+                    say::done(format!(
                         "Provider {:?} {} installed with an empty rules.yaml.",
                         installed.name, installed.package_version
-                    );
+                    ));
                     Ok(0)
                 }
                 InstallStatus::AlreadyExists => {
-                    eprintln!(
+                    say::warn(format!(
                         "Provider directory already exists at {}; not overwriting.",
                         paths.provider(&installed.name).base().display()
-                    );
+                    ));
                     Ok(1)
                 }
             }
@@ -248,15 +249,15 @@ async fn run_async(args: Vec<String>) -> Result<i32> {
             if command == "provider" && matches!(subcommand.as_str(), "setup" | "apply") =>
         {
             packages::setup(&paths, provider, setup)?;
-            eprintln!("Setup {setup:?} applied to provider {provider:?}.");
+            say::done(format!("Setup {setup:?} applied to provider {provider:?}."));
             Ok(0)
         }
         [command, subcommand, provider] if command == "provider" && subcommand == "upgrade" => {
             let installed = packages::upgrade(&paths, provider).await?;
-            eprintln!(
+            say::done(format!(
                 "Provider {:?} upgraded to {}; rules.yaml was preserved.",
                 installed.name, installed.package_version
-            );
+            ));
             Ok(0)
         }
         // Nada no Torii atualiza um índice local, então trocar a versão instalada
@@ -277,7 +278,7 @@ async fn run_async(args: Vec<String>) -> Result<i32> {
                 && account_flag == "--account-id" =>
         {
             crate::targets::add_aws_profile(&paths, tool, name, profile, account, None).await?;
-            eprintln!("Target {name:?} added to provider tool {tool:?}.");
+            say::done(format!("Target {name:?} added to provider tool {tool:?}."));
             Ok(0)
         }
         [command, subcommand, tool, name, profile_flag, profile, account_flag, account, region_flag, region]
@@ -289,7 +290,7 @@ async fn run_async(args: Vec<String>) -> Result<i32> {
         {
             crate::targets::add_aws_profile(&paths, tool, name, profile, account, Some(region))
                 .await?;
-            eprintln!("Target {name:?} added to provider tool {tool:?}.");
+            say::done(format!("Target {name:?} added to provider tool {tool:?}."));
             Ok(0)
         }
         // Sem `--context` e sem `--profile`, o alias é um balde de credencial.
@@ -307,7 +308,7 @@ async fn run_async(args: Vec<String>) -> Result<i32> {
                 identity_provider.as_deref(),
                 identity_options,
             )?;
-            eprintln!("Target {name:?} added to provider tool {tool:?}.");
+            say::done(format!("Target {name:?} added to provider tool {tool:?}."));
             Ok(0)
         }
         [command, subcommand, tool, name, options @ ..]
@@ -326,7 +327,7 @@ async fn run_async(args: Vec<String>) -> Result<i32> {
                 identity_options,
             )
             .await?;
-            eprintln!("Target {name:?} added to provider tool {tool:?}.");
+            say::done(format!("Target {name:?} added to provider tool {tool:?}."));
             Ok(0)
         }
         [command, subcommand, tool, name, options @ ..]
@@ -336,15 +337,15 @@ async fn run_async(args: Vec<String>) -> Result<i32> {
             let (minutes, add) =
                 parse_target_activation_options(options, settings.default_target_minutes)?;
             let active = crate::targets::activate(&paths, tool, name, minutes, add)?;
-            eprintln!(
+            say::done(format!(
                 "Target {name:?} authorized for provider tool {tool:?} for {minutes} minutes."
-            );
+            ));
             crate::targets::warn_if_multiple(&active);
             Ok(0)
         }
         [command, subcommand, tool] if command == "target" && subcommand == "clear" => {
             crate::targets::clear_authorizations(&paths, tool)?;
-            eprintln!("All temporary target authorizations cleared for provider tool {tool:?}.");
+            say::done(format!("All temporary target authorizations cleared for provider tool {tool:?}."));
             Ok(0)
         }
         [command, subcommand, tool] if command == "target" && is_status(subcommand) => {
@@ -363,16 +364,16 @@ async fn run_async(args: Vec<String>) -> Result<i32> {
             if command == "target" && subcommand == "rename" =>
         {
             crate::targets::rename(&paths, tool, name, new_name)?;
-            eprintln!(
+            say::done(format!(
                 "Target {name:?} renamed to {new_name:?} for provider tool {tool:?}. It starts inactive; restart running agent clients to announce the new alias."
-            );
+            ));
             Ok(0)
         }
         [command, subcommand, tool, name, force]
             if command == "target" && subcommand == "remove" && force == "--force" =>
         {
             crate::targets::remove(&paths, tool, name, true)?;
-            eprintln!("Target {name:?} removed from provider tool {tool:?}.");
+            say::done(format!("Target {name:?} removed from provider tool {tool:?}."));
             Ok(0)
         }
         _ => {
@@ -595,10 +596,10 @@ fn init(paths: &ConfigPaths) -> Result<i32> {
             },
         )?;
     }
-    eprintln!(
+    say::done(format!(
         "Torii configuration initialized at {}. Install providers with `torii provider install <source>`.",
         paths.base().display()
-    );
+    ));
     Ok(0)
 }
 
@@ -666,7 +667,9 @@ async fn reauth(paths: &ConfigPaths, tool: &str, target_name: Option<&String>) -
         true,
     )
     .await?;
-    eprintln!("Session for {audit_scope:?} renewed and validated.");
+    say::done(format!(
+        "Session for {audit_scope:?} renewed and validated."
+    ));
     Ok(0)
 }
 

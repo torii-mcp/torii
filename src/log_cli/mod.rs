@@ -20,6 +20,7 @@ use std::time::Duration;
 
 use crate::audit::{self, Ledger};
 use crate::config::{logging, settings, ConfigPaths};
+use crate::console::say;
 use crate::error::{Error, Result};
 
 pub fn run(paths: &ConfigPaths, args: &[String]) -> Result<()> {
@@ -121,7 +122,7 @@ fn search(paths: &ConfigPaths, args: &[String]) -> Result<()> {
     let mut found = ledger.search(&query).map_err(audit_error)?;
     found.reverse();
     if found.is_empty() {
-        eprintln!("No record matches.");
+        say::note("No record matches.");
     }
     // The suffix comes from every kept record, not just the matches: it is
     // what `show` needs to tell this one from all the others.
@@ -159,7 +160,9 @@ fn show(paths: &ConfigPaths, id: &str, rest: &[&str]) -> Result<()> {
         )
     );
     if with_output && output.is_none() {
-        eprintln!("#{id} has no stored output: it did not run, or log-output was none.");
+        say::note(format!(
+            "#{id} has no stored output: it did not run, or log-output was none."
+        ));
     }
     Ok(())
 }

@@ -6,6 +6,7 @@ use crate::error::Result;
 
 pub(super) fn run() -> Result<()> {
     let mut table = Table::new(&["SHELL", "ON THIS MACHINE", "COMPLETION"]);
+    table.tone_column(1).tone_column(2);
     for shell in Shell::here() {
         let found = shell.found();
         let completion = match shell.setup() {

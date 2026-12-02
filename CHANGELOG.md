@@ -104,6 +104,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 
 ### Alterado
 
+- O CLI ganhou cor, na paleta das telas interativas: as colunas de estado das tabelas (veredicto,
+  `active`, `installed`, `found`…) e o veredicto do `torii log tail`/`search`, e as mensagens dos
+  comandos levam ◆ feito, ● aviso ou ▲ atenção. Só num terminal: em pipe, arquivo, `NO_COLOR`
+  ou `TERM=dumb` o texto é o mesmo de antes.
 - `torii config-dir` virou `torii config dir show`.
 - O `torii.log` em texto deixou de ser escrito; o histórico passa a ficar em `audit.db`.
 - Uma chamada negada por falta de janela (`TORII_NO_GUI`) continua respondendo `human-deny` ao

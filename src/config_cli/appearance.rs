@@ -3,6 +3,7 @@
 use super::{mark, update};
 use crate::config::appearance::{hex, FoldedBarColor, Theme, NAMED_COLORS};
 use crate::config::{settings, ConfigPaths};
+use crate::console::say;
 use crate::console::Table;
 use crate::control::preview;
 use crate::error::{Error, Result};
@@ -40,7 +41,9 @@ pub(super) fn test_theme(paths: &ConfigPaths, value: Option<&str>) -> Result<()>
         .transpose()?
         .unwrap_or(settings.theme);
     preview::show(theme, settings.folded_bar_color)?;
-    eprintln!("Test window in the {theme} theme closed. Nothing ran and nothing was saved.");
+    say::note(format!(
+        "Test window in the {theme} theme closed. Nothing ran and nothing was saved."
+    ));
     Ok(())
 }
 
@@ -90,7 +93,9 @@ pub(super) fn test_folded_bar_color(paths: &ConfigPaths, value: Option<&str>) ->
         .transpose()?
         .unwrap_or(settings.folded_bar_color);
     preview::show(settings.theme, color)?;
-    eprintln!("Test window with the {color} folded bar closed. Nothing ran and nothing was saved.");
+    say::note(format!(
+        "Test window with the {color} folded bar closed. Nothing ran and nothing was saved."
+    ));
     Ok(())
 }
 
@@ -112,13 +117,17 @@ fn parse_folded_bar_color(value: &str) -> Result<FoldedBarColor> {
 
 fn save_theme(paths: &ConfigPaths, theme: Theme) -> Result<()> {
     update(paths, |settings| settings.theme = theme)?;
-    eprintln!("Theme set to {theme}. Prompt windows opened from now on use it.");
+    say::done(format!(
+        "Theme set to {theme}. Prompt windows opened from now on use it."
+    ));
     Ok(())
 }
 
 fn save_folded_bar_color(paths: &ConfigPaths, color: FoldedBarColor) -> Result<()> {
     update(paths, |settings| settings.folded_bar_color = color)?;
-    eprintln!("Folded bar color set to {color}. Prompt windows opened from now on use it.");
+    say::done(format!(
+        "Folded bar color set to {color}. Prompt windows opened from now on use it."
+    ));
     Ok(())
 }
 

@@ -341,6 +341,7 @@ pub fn status(paths: &ConfigPaths, tool: &str) -> Result<()> {
     let now = audit::now_epoch();
     let snapshot = target_access::load(&provider.paths.target_authorizations(), &known, now)?;
     let mut table = Table::new(&["TARGET", "STATE", "EXPIRES", "REMAINING"]);
+    table.tone_column(1);
     for target in provider.target_names() {
         if let Some(active) = snapshot
             .active

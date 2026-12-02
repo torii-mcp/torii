@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use crate::audit;
 use crate::config::ConfigPaths;
+use crate::console::say;
 use crate::error::{Error, Result};
 use crate::jasper::rules::{self, Evaluation, Rules};
 use crate::providers::{Provider, ProviderRegistry};
@@ -398,7 +399,7 @@ pub fn edit(
         launch_editor(&draft)?;
         let edited = read_text(&draft)?;
         if edited == original && !creating {
-            eprintln!("{scope} was not changed.");
+            say::note(format!("{scope} was not changed."));
             return Ok(());
         }
         match validate(&edited, &draft) {
@@ -436,15 +437,15 @@ pub fn edit(
         &rule_changes(&before, &edited),
     );
     if creating {
-        eprintln!("{scope} created at {}.", path.display());
+        say::done(format!("{scope} created at {}.", path.display()));
     } else {
-        eprintln!("{scope} updated at {}.", path.display());
+        say::done(format!("{scope} updated at {}.", path.display()));
     }
-    eprintln!(
+    say::note(format!(
         "{} deny and {} accept rule(s) are active. Rules are reread on every call, so the MCP server does not need a restart.",
         edited.deny.len(),
         edited.accept.len()
-    );
+    ));
     warn_ignored_accepts(&edited, minimum);
     Ok(())
 }

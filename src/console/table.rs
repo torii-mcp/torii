@@ -1,11 +1,15 @@
 //! A console table: a header in capitals, bold in a terminal, and every
-//! column as wide as its widest cell, two spaces apart.
+//! column as wide as its widest cell, two spaces apart. A status column can
+//! be colored by what its words mean (see [`Tone::of_state`]); the color only
+//! reaches a terminal, and never changes the widths.
 
-use super::style;
+use super::style::{self, Tone};
 
 pub struct Table {
     header: Vec<&'static str>,
     rows: Vec<Vec<String>>,
+    /// The columns colored by their words.
+    toned: Vec<usize>,
 }
 
 impl Table {
@@ -14,7 +18,14 @@ impl Table {
         Self {
             header: header.to_vec(),
             rows: Vec::new(),
+            toned: Vec::new(),
         }
+    }
+
+    /// Color the cells of `column` by the state they name.
+    pub fn tone_column(&mut self, column: usize) -> &mut Self {
+        self.toned.push(column);
+        self
     }
 
     pub fn row<I, S>(&mut self, cells: I)
@@ -25,21 +36,27 @@ impl Table {
         self.rows.push(cells.into_iter().map(Into::into).collect());
     }
 
-    /// Print it, the header in bold when stdout is a terminal. A table with
-    /// no rows prints nothing: an empty list stays empty.
+    /// Print it, the header in bold and the toned columns in color when
+    /// stdout is a terminal. A table with no rows prints nothing: an empty
+    /// list stays empty.
     pub fn print(&self) {
         print!("{}", self.render(style::bold_on_stdout()));
     }
 
-    pub fn render(&self, bold: bool) -> String {
+    pub fn render(&self, styled: bool) -> String {
         if self.rows.is_empty() {
             return String::new();
         }
         let widths = self.widths();
-        let mut text = style::bold(&line(&self.header, &widths), bold);
+        let mut text = style::bold(&line(&self.header, &widths, |_, cell| cell.into()), styled);
         text.push('\n');
         for row in &self.rows {
-            text.push_str(&line(row, &widths));
+            text.push_str(&line(row, &widths, |index, cell| {
+                match Tone::of_state(cell).filter(|_| self.toned.contains(&index)) {
+                    Some(tone) => style::paint(cell, tone, styled),
+                    None => cell.into(),
+                }
+            }));
             text.push('\n');
         }
         text
@@ -65,14 +82,19 @@ impl Table {
 }
 
 /// One line, padded to the column widths; the last column is not padded.
-fn line<S: AsRef<str>>(cells: &[S], widths: &[usize]) -> String {
+/// `show` dresses a cell (its color); the padding counts the bare text.
+fn line<S: AsRef<str>>(
+    cells: &[S],
+    widths: &[usize],
+    show: impl Fn(usize, &str) -> String,
+) -> String {
     let mut text = String::new();
     for (index, cell) in cells.iter().enumerate() {
         let cell = cell.as_ref();
         if index > 0 {
             text.push_str("  ");
         }
-        text.push_str(cell);
+        text.push_str(&show(index, cell));
         if index + 1 < cells.len() {
             let pad = widths[index].saturating_sub(cell.chars().count());
             text.push_str(&" ".repeat(pad));
@@ -103,6 +125,21 @@ mod tests {
         let mut table = Table::new(&["NAME"]);
         table.row(["aws"]);
         assert_eq!(table.render(true), "\x1b[1mNAME\x1b[22m\naws\n");
+        assert!(!table.render(false).contains('\x1b'));
+    }
+
+    #[test]
+    fn a_toned_column_is_colored_without_moving_the_next_one() {
+        let mut table = Table::new(&["TARGET", "STATE", "REMAINING"]);
+        table.tone_column(1);
+        table.row(["dev", "active", "5min"]);
+        table.row(["prd", "inactive", "-"]);
+        assert_eq!(
+            table.render(true),
+            "\x1b[1mTARGET  STATE     REMAINING\x1b[22m\n\
+             dev     \x1b[32mactive\x1b[39m    5min\n\
+             prd     \x1b[2minactive\x1b[22m  -\n"
+        );
         assert!(!table.render(false).contains('\x1b'));
     }
 

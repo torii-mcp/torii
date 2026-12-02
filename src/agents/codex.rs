@@ -61,6 +61,7 @@ pub fn install(paths: &ConfigPaths, with_hook: bool) -> Result<()> {
 pub fn print_status(paths: &ConfigPaths) -> Result<()> {
     let status = status_at(paths, None)?;
     let mut table = crate::console::Table::new(&["ITEM", "STATE"]);
+    table.tone_column(1);
     table.row([
         "codex_home".to_string(),
         status.codex_home.display().to_string(),

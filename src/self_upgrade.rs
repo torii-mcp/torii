@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use sha2::Digest;
 
+use crate::console::say;
 use crate::error::{Error, Result};
 use crate::providers::packages;
 
@@ -23,12 +24,14 @@ pub async fn upgrade(check_only: bool) -> Result<i32> {
     let latest = latest_version().await?;
 
     if latest == current {
-        eprintln!("torii {current} is already the latest release.");
+        say::note(format!("torii {current} is already the latest release."));
         return Ok(0);
     }
-    eprintln!("A new Torii release is available: {current} -> {latest}");
+    say::note(format!(
+        "A new Torii release is available: {current} -> {latest}"
+    ));
     if check_only {
-        eprintln!("Run `torii self upgrade` to install it.");
+        say::note("Run `torii self upgrade` to install it.");
         return Ok(0);
     }
 
@@ -37,11 +40,11 @@ pub async fn upgrade(check_only: bool) -> Result<i32> {
     let archive = format!("{package}.{}", platform.archive_extension);
     let base = format!("https://github.com/{REPO}/releases/download/{latest}");
 
-    eprintln!("Downloading {archive}");
+    say::note(format!("Downloading {archive}"));
     let bytes = packages::download(&format!("{base}/{archive}")).await?;
     let checksum = packages::download(&format!("{base}/{archive}.sha256")).await?;
     verify_checksum(&bytes, &checksum, &archive)?;
-    eprintln!("Checksum verified");
+    say::done("Checksum verified");
 
     let staging = tempfile::tempdir().map_err(|error| {
         Error::Package(format!(

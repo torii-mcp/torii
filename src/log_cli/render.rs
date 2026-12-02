@@ -7,7 +7,7 @@ use serde::Serialize;
 use super::ids::Ids;
 use crate::audit::record::{CallRecord, EventRecord, Kind, Outcome, Output};
 use crate::audit::Entry;
-use crate::console::style;
+use crate::console::style::{self, Tone};
 
 /// How much of the call a summary line shows.
 const CALL_CHARS: usize = 90;
@@ -52,12 +52,17 @@ pub(super) fn line(entry: &Entry, ids: &Ids) -> String {
         Some(ms) if record.kind == Kind::Call => duration(ms),
         _ => String::new(),
     };
+    // Colors go on after the padding, so they never move a column.
+    let styled = ids.bold();
+    let verdict = match Tone::of_state(verdict) {
+        Some(tone) => style::paint(&format!("{verdict:<7}"), tone, styled),
+        None => format!("{verdict:<7}"),
+    };
     format!(
-        "{}  {}  {:<20}  {:<7}  {:<26} {:<4}  {:<8}  {what}",
-        time(record.started_at),
+        "{}  {}  {:<20}  {verdict}  {:<26} {:<4}  {:<8}  {what}",
+        style::paint(&time(record.started_at), Tone::Dim, styled),
         ids.render(entry.id),
         shorten(&record.scope, 20),
-        verdict,
         shorten(&how, 26),
         exit,
         took,

@@ -7,6 +7,7 @@ use crate::error::Result;
 pub(super) fn run() -> Result<()> {
     let data = data_home()?;
     let mut table = Table::new(&["DESKTOP", "ON THIS MACHINE", "HELPER", "ENABLED"]);
+    table.tone_column(1).tone_column(2).tone_column(3);
     for desktop in Desktop::ALL {
         let helper = match (desktop.installed(&data), desktop.current(&data)) {
             (false, _) => "not installed",

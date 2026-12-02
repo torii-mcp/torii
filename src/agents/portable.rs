@@ -149,6 +149,7 @@ pub fn print_status(paths: &ConfigPaths, agent: &str) -> Result<()> {
             .as_ref()
             .is_some_and(|state| state.hook_owned && hook_entry == Some(&state.hook_entry));
     let mut table = Table::new(&["ITEM", "STATE"]);
+    table.tone_column(1);
     table.row([
         "config_home".to_string(),
         spec.config_home.display().to_string(),

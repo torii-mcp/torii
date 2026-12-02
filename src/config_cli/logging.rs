@@ -5,6 +5,7 @@ use std::ops::RangeInclusive;
 use super::{mark, update};
 use crate::config::logging::{self, LogOutput};
 use crate::config::{settings, ConfigPaths};
+use crate::console::say;
 use crate::console::Table;
 use crate::error::{Error, Result};
 
@@ -41,10 +42,10 @@ pub(super) fn list_retention(paths: &ConfigPaths) -> Result<()> {
 pub(super) fn set_retention(paths: &ConfigPaths, value: &str) -> Result<()> {
     let count = parse(value, "log-retention", "days", &logging::RETENTION_DAYS)?;
     update(paths, |settings| settings.log_retention_days = count)?;
-    eprintln!(
+    say::done(format!(
         "The audit log now keeps {}. Running MCP servers apply it when they restart.",
         days(count)
-    );
+    ));
     Ok(())
 }
 
@@ -52,10 +53,10 @@ pub(super) fn reset_retention(paths: &ConfigPaths) -> Result<()> {
     update(paths, |settings| {
         settings.log_retention_days = logging::DEFAULT_RETENTION_DAYS
     })?;
-    eprintln!(
+    say::done(format!(
         "The audit log now keeps {}, the default.",
         days(logging::DEFAULT_RETENTION_DAYS)
-    );
+    ));
     Ok(())
 }
 
@@ -73,7 +74,10 @@ pub(super) fn list_tail(paths: &ConfigPaths) -> Result<()> {
 pub(super) fn set_tail(paths: &ConfigPaths, value: &str) -> Result<()> {
     let count = parse(value, "log-tail", "records", &logging::TAIL_LINES)?;
     update(paths, |settings| settings.log_tail_lines = count)?;
-    eprintln!("`torii log tail` now shows {} by default.", lines(count));
+    say::done(format!(
+        "`torii log tail` now shows {} by default.",
+        lines(count)
+    ));
     Ok(())
 }
 
@@ -81,10 +85,10 @@ pub(super) fn reset_tail(paths: &ConfigPaths) -> Result<()> {
     update(paths, |settings| {
         settings.log_tail_lines = logging::DEFAULT_TAIL_LINES
     })?;
-    eprintln!(
+    say::done(format!(
         "`torii log tail` now shows {} by default.",
         lines(logging::DEFAULT_TAIL_LINES)
-    );
+    ));
     Ok(())
 }
 
@@ -121,7 +125,9 @@ pub(super) fn reset_output(paths: &ConfigPaths) -> Result<()> {
 
 fn save_output(paths: &ConfigPaths, choice: LogOutput) -> Result<()> {
     update(paths, |settings| settings.log_output = choice)?;
-    eprintln!("log-output set to {choice}. Running MCP servers apply it when they restart.");
+    say::done(format!(
+        "log-output set to {choice}. Running MCP servers apply it when they restart."
+    ));
     Ok(())
 }
 
