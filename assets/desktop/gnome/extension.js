@@ -4,6 +4,8 @@
 // the window manager does it for the windows whose app_id is Torii's. The rules
 // are the ones Torii follows on Windows:
 //
+// - it opens without taking the keyboard focus, so a hold on another Torii
+//   window, or a key held in the terminal, goes on undisturbed;
 // - the window stays above the others;
 // - it opens centred on its monitor's work area;
 // - when its own layout makes it taller or shorter, it keeps its vertical
@@ -12,6 +14,7 @@
 //
 // Torii rewrites this file when its version changes; edits here do not last.
 
+import Meta from 'gi://Meta';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const APP_ID = '{{APP_ID}}';
@@ -50,6 +53,13 @@ export default class ToriiPromptExtension extends Extension {
     }
 
     _track(window, fresh) {
+        // Mutter gives a new window the focus unless it is a utility window.
+        // So it is one until it is on screen, and a normal window after, which
+        // keeps it in Alt+Tab.
+        if (fresh && window.get_window_type() === Meta.WindowType.NORMAL)
+            window.set_type(Meta.WindowType.UTILITY);
+        // Should the focus move anyway, it goes back to where it was.
+        const previous = fresh ? global.display.focus_window : null;
         window.make_above();
         let last = window.get_frame_rect();
         let centred = !fresh;
@@ -64,6 +74,10 @@ export default class ToriiPromptExtension extends Extension {
         };
         const ids = [
             window.connect('shown', () => {
+                if (window.get_window_type() === Meta.WindowType.UTILITY)
+                    window.set_type(Meta.WindowType.NORMAL);
+                if (previous && previous !== window && window.has_focus())
+                    previous.focus(global.get_current_time());
                 if (!centred)
                     centre();
             }),

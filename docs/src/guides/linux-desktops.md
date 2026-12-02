@@ -4,6 +4,7 @@ No Windows a janela de autorização do Torii abre centralizada, fica por cima d
 
 Por isso o Torii instala um ajudante pequeno **dentro** do gerenciador de janelas, que aplica essas regras só às janelas do Torii (as de `app_id` `torii`):
 
+- abre **sem pegar o foco do teclado** (só no GNOME, por enquanto): quem estava segurando o botão de outra janela do Torii, ou uma tecla no terminal, continua sem interrupção;
 - fica por cima das outras;
 - abre centralizada na área útil do monitor;
 - quando o próprio layout a faz crescer ou encolher (por exemplo, ao escolher **Temporariamente**), mantém o centro vertical, sem sair da área útil;
@@ -15,6 +16,8 @@ Por isso o Torii instala um ajudante pequeno **dentro** do gerenciador de janela
 | KDE Plasma 6 | script do KWin `torii`, em `~/.local/share/kwin/scripts/` | na hora: o Torii liga o script em `kwinrc` e pede ao KWin que recarregue |
 
 Sem o ajudante, as janelas funcionam do mesmo jeito; só ficam onde o desktop as puser.
+
+O script do KWin ainda não impede a janela nova de pegar o foco; no KDE Plasma, uma janela que abre no meio de um "segure para permitir" em outra cancela esse gesto, como acontece sem ajudante.
 
 ## Instalar, trocar e remover
 

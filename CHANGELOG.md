@@ -128,6 +128,9 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 
 ### Corrigido
 
+- GNOME: uma janela nova do Torii pegava o foco e cancelava o "segure para permitir" de outra
+  janela, ou soltava uma tecla segurada no terminal. A extensão agora a abre como janela utilitária,
+  que o mutter não foca, e a devolve a normal assim que aparece, mantendo-a no Alt+Tab.
 - A auditoria podia **esconder registros** quando vários servidores MCP abriam o log ao mesmo
   tempo: um banco ocupado, ou ainda sendo criado por outro servidor, era tomado por "chave
   errada", movido para `audit-*.unreadable.db` e trocado por um log novo e vazio. Agora a
