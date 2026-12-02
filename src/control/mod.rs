@@ -2,7 +2,8 @@ mod chrome;
 pub mod gui;
 pub mod preview;
 
-/// Height of a prompt window folded to its title bar.
+/// Height of a prompt window folded to its title bar, for the desktop helpers.
+#[cfg(target_os = "linux")]
 pub(crate) use chrome::TITLE_BAR_HEIGHT;
 mod theme;
 
