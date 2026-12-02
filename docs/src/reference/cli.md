@@ -26,6 +26,8 @@ prd          inactive  -                 -
 | `torii` | inicia o servidor MCP stdio |
 | `torii --version` ou `torii -V` | imprime a versão do binário |
 | `torii init` | cria raiz e settings, sem instalar providers |
+| `torii desktop install [--detected]` | Linux: lista de marcar dos desktops encontrados (GNOME, KDE Plasma); marcado instala ou atualiza o ajudante, desmarcado remove; `--detected` configura todos os encontrados sem perguntar |
+| `torii desktop status` | Linux: desktops encontrados, ajudante instalado e atualizado, ligado ou não; `check` também vale |
 | `torii config list` | mostra cada preferência, o valor atual e o padrão |
 | `torii config dir show` | imprime o diretório de configuração |
 | `torii config log-retention list\|set <dias>\|reset` | dias que a auditoria guarda; padrão 90 |

@@ -23,6 +23,7 @@ const NEEDS_MORE: &[&[&str]] = &[
     &["config", "log-tail"],
     &["config", "log-output"],
     &["log"],
+    &["desktop"],
 ];
 
 /// The help the command line asks for, if it asks for one.
@@ -57,7 +58,7 @@ pub fn nearest(words: &[&str]) -> &'static str {
 
 fn text(command: &[&str]) -> Option<&'static str> {
     match command {
-        [] => Some("Torii is a controlled MCP execution boundary for infrastructure agents.\n\nUsage:\n  torii                         Start the MCP stdio server\n  torii <command> [arguments]   Run a human control-plane command\n\nCommands:\n  init                          Create the configuration root\n  reauth <tool> [target]        Renew managed authentication\n  provider <command>            Install and manage provider packages\n  policy <command>              Show or edit a provider or target policy\n  self upgrade [--check]         Upgrade the Torii binary itself\n  target <command>              Manage aliases for target-aware providers\n  agent <command>               Configure an agent integration and optional hook\n  config <command>              Show or change preferences such as the theme\n  log <command>                 Follow, search and export the audit log\n  --version, -V                 Print the Torii version\n\nHelp:\n  torii --help\n  torii <command> --help\n  torii <command> help\n  torii help <command>\n\n`reauth` is a human-only control-plane command. An allowed MCP call prompts for managed authentication automatically when its session is unavailable."),
+        [] => Some("Torii is a controlled MCP execution boundary for infrastructure agents.\n\nUsage:\n  torii                         Start the MCP stdio server\n  torii <command> [arguments]   Run a human control-plane command\n\nCommands:\n  init                          Create the configuration root\n  reauth <tool> [target]        Renew managed authentication\n  provider <command>            Install and manage provider packages\n  policy <command>              Show or edit a provider or target policy\n  self upgrade [--check]         Upgrade the Torii binary itself\n  target <command>              Manage aliases for target-aware providers\n  agent <command>               Configure an agent integration and optional hook\n  config <command>              Show or change preferences such as the theme\n  log <command>                 Follow, search and export the audit log\n  desktop <command>             Fit the prompt windows in a Linux desktop\n  --version, -V                 Print the Torii version\n\nHelp:\n  torii --help\n  torii <command> --help\n  torii <command> help\n  torii help <command>\n\n`reauth` is a human-only control-plane command. An allowed MCP call prompts for managed authentication automatically when its session is unavailable."),
         ["reauth"] => Some("Usage:\n  torii reauth <provider-tool> [target]\n\nForces managed authentication and validates the candidate session before replacing the current one. Use the target argument only for target-aware tools, for example `torii reauth kubectl mpce_dev`. Providers using `inherited` authentication have no renewable material managed by Torii. An aws_profile target must be authenticated by a human through its configured AWS CLI profile instead; this command does not switch or renew that profile. This command is for a human and is never exposed through MCP."),
         ["provider"] => Some("Usage:\n  torii provider <command>\n\nCommands:\n  list                         List installed providers\n  search [query]               Search the configured catalog\n  install <source>             Install a provider package\n  setup <provider> <setup>     Apply a setup to an empty policy (alias: apply)\n  upgrade <provider>            Upgrade package-managed files\n\nRun `torii provider <command> --help` for the command syntax."),
         ["provider", "list"] => Some("Usage:\n  torii provider list\n\nLists local provider tools, logical names, executables, package versions, and sources."),
@@ -117,6 +118,9 @@ Providers, policy, targets, grants and credentials are untouched. Restart any ag
         ["config", "log-output"] | ["config", "log-output", "list"] => Some("Usage:\n  torii config log-output list\n  torii config log-output set full|none\n  torii config log-output reset\n\nWhether the audit record of a call keeps the stdout and stderr it returned: full (the default) keeps them compressed and sealed, none keeps only sizes and exit code."),
         ["config", "log-output", "set"] => Some("Usage:\n  torii config log-output set full|none\n\nSaves whether audit records keep what a call returned. Running MCP servers apply it when they restart."),
         ["config", "log-output", "reset"] => Some("Usage:\n  torii config log-output reset\n\nRestores the default, full."),
+        ["desktop"] => Some("Usage:\n  torii desktop <command>\n\nCommands:\n  install [--detected]   Choose the desktops to set up, from the ones found\n  status                 Which desktops are found and set up (alias: check)\n\nLinux only. On Wayland no window can keep itself above the others or move itself, so Torii puts a small helper inside the window manager: a GNOME Shell extension, or a KWin script on KDE Plasma. It keeps the prompt windows on top, opens them centred and keeps them centred as they grow, as on Windows. Without it the windows still work, wherever the desktop puts them. The task switcher name and icon need no command: a prompt window writes its desktop entry as it opens."),
+        ["desktop", "install"] => Some("Usage:\n  torii desktop install [--detected]\n\nLists the desktops found on this machine, GNOME and KDE Plasma, as a checklist: space ticks or unticks, enter applies, Esc leaves without changes. The ones already set up come ticked. Applying installs or updates every ticked desktop and removes every unticked one that was set up. On GNOME the extension loads at the next login; on KDE Plasma KWin loads the script at once.\n\n--detected skips the questions: it sets up every desktop found and removes nothing. The installer uses it when there is no terminal to ask in."),
+        ["desktop", "status" | "check"] => Some("Usage:\n  torii desktop status\n\nFor GNOME and KDE Plasma: whether the desktop is on this machine, whether Torii's helper is installed and up to date, and whether the desktop has it enabled. `check` also works."),
         _ => None,
     }
 }
@@ -195,6 +199,10 @@ mod tests {
         &["log", "show"],
         &["log", "export"],
         &["log", "prune"],
+        &["desktop"],
+        &["desktop", "install"],
+        &["desktop", "status"],
+        &["desktop", "check"],
     ];
 
     fn ask(words: &[&str]) -> Option<&'static str> {

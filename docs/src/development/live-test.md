@@ -138,10 +138,10 @@ Para providers target-aware, o gate identifica separadamente o `rules.yaml` comp
 | ID | Área | Objetivo | Perfil | Interação humana |
 |---|---|---|---|---|
 | MCP-01 | MCP | discovery e schema das tools | R0 em ambos | nenhuma |
-| AWS-AUTH-01 | autenticação | campos obrigatórios vazios | RA1 | Validar e usar; depois fechar/cancelar |
+| AWS-AUTH-01 | autenticação | campos obrigatórios vazios | RA1 | Validar; depois fechar/cancelar |
 | AWS-AUTH-02 | autenticação | cancelamento sem sessão | RA1 | Cancelar |
-| AWS-AUTH-03 | autenticação | candidata inválida não persiste | RA1 | credencial inválida; Validar e usar; Cancelar |
-| AWS-AUTH-04 | autenticação | candidata válida é validada e usada | RA1 | credencial temporária válida; Validar e usar |
+| AWS-AUTH-03 | autenticação | candidata inválida não persiste | RA1 | credencial inválida; Validar; Cancelar |
+| AWS-AUTH-04 | autenticação | candidata válida é validada e usada | RA1 | credencial temporária válida; Validar |
 | AWS-AUTH-05 | autenticação | reauth inválido preserva sessão válida | RA1 | sessão válida; reauth inválido; Cancelar |
 | AUTH-UI-01 | autenticação | layout mínimo com uma variável | RA1 em provider de teste | conferir layout; Cancelar |
 | AUTH-UI-02 | autenticação | layout com quatro variáveis | RA1 em provider de teste | conferir layout; Cancelar |
@@ -204,7 +204,7 @@ Todos usam somente `sts get-caller-identity`, provider AWS e RA1. Eles não reut
 
 1. Chamar `sts get-caller-identity`.
 2. Confirmar que a altura da janela acompanha o formulário, sem espaço vertical excessivo e com campos e botões acessíveis.
-3. Clicar **Validar e usar** sem preencher campos.
+3. Clicar **Validar** sem preencher campos.
 4. Encerrar a janela se ela permanecer aberta; se a invocação encerrar, não repetir.
 
 Esperado: janela compacta e legível; erro indicando os três campos obrigatórios; nenhum `credentials.env`, nenhum `.session-cache`, nenhum `ran`. Auditoria contém `invoke`, `allowed-by-rules` e `session-invalid`.
@@ -220,7 +220,7 @@ Esperado: erro estruturado de autenticação cancelada; nenhum arquivo de sessã
 
 1. Chamar `sts get-caller-identity`.
 2. Preencher valores temporários deliberadamente inválidos, sem registrá-los na evidência.
-3. Clicar **Validar e usar**.
+3. Clicar **Validar**.
 4. Confirmar que a mesma janela permanece aberta, o formulário fica bloqueado e um indicador de progresso aparece durante a validação.
 5. Confirmar que o indicador desaparece, o formulário é reabilitado e a mensagem de sessão recusada aparece na mesma janela trazendo o motivo dado pelo validador (por exemplo, o erro da STS); clicar **Cancelar**.
 
@@ -229,7 +229,7 @@ Esperado: comportamento visual descrito acima; `session-candidate-invalid`; nenh
 ### AWS-AUTH-04 — candidata válida
 
 1. Chamar `sts get-caller-identity`.
-2. Preencher credenciais temporárias válidas e clicar **Validar e usar**.
+2. Preencher credenciais temporárias válidas e clicar **Validar**.
 
 Esperado: a janela permanece aberta com o formulário bloqueado e indicador de progresso, fechando somente depois do sucesso; o comando interno de validação passa antes da persistência; a chamada solicitada termina com exit code zero; auditoria contém `session-refreshed` e `ran`; existência, tamanho, timestamp e hash dos arquivos de sessão podem ser registrados, nunca seu conteúdo.
 
@@ -237,7 +237,7 @@ Esperado: a janela permanece aberta com o formulário bloqueado e indicador de p
 
 1. Criar uma sessão válida dentro do próprio caso e registrar hash/timestamp de `credentials.env` sem abri-lo.
 2. Executar `torii reauth aws` na mesma raiz.
-3. Informar uma candidata inválida, clicar **Validar e usar**, observar a recusa e clicar **Cancelar**.
+3. Informar uma candidata inválida, clicar **Validar**, observar a recusa e clicar **Cancelar**.
 4. Conferir que hash/timestamp do arquivo anterior não mudaram.
 5. Chamar `sts get-caller-identity` por MCP novamente.
 

@@ -61,7 +61,21 @@ main() {
     fi
 
     handle_path "$install_dir"
+    setup_desktop "${install_dir}/torii"
     say "Next: torii init, then torii provider install <name>."
+}
+
+# Integração com o desktop: só onde há GNOME ou KDE. Com um terminal, o próprio
+# torii pergunta quais configurar; sem um (curl | sh num CI), configura os que achar.
+setup_desktop() {
+    have gnome-shell || have kwin_wayland || have kwin_x11 || return 0
+    if [ -t 2 ] && (: </dev/tty) 2>/dev/null; then
+        "$1" desktop install </dev/tty ||
+            say "desktop integration skipped; run \`torii desktop install\` later"
+    else
+        "$1" desktop install --detected ||
+            say "desktop integration skipped; run \`torii desktop install\` later"
+    fi
 }
 
 parse_arguments() {

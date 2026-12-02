@@ -39,6 +39,9 @@ pub(crate) struct WindowState {
     /// click that collapses the window would also fire the quick action that
     /// takes its place.
     guard: bool,
+    /// Whether the window has asked again to stay above the others, once it is
+    /// on screen (see [`WindowState::keep_on_top`]).
+    on_top: bool,
 }
 
 impl WindowState {
@@ -48,6 +51,7 @@ impl WindowState {
             expanded_height,
             pending: None,
             guard: false,
+            on_top: false,
         }
     }
 
@@ -92,6 +96,7 @@ impl WindowState {
     /// whether one was in flight, so a window that also resizes itself for its
     /// own reasons leaves this frame's height alone.
     pub(crate) fn apply(&mut self, ctx: &egui::Context) -> bool {
+        self.keep_on_top(ctx);
         let Some(height) = self.pending else {
             return false;
         };
@@ -102,18 +107,97 @@ impl WindowState {
     }
 }
 
+impl WindowState {
+    /// Ask again, once the window is on screen, to stay above the others.
+    ///
+    /// The windows open always on top. eframe maps a window only after its first
+    /// frame, and on X11 winit asks for the level before that: the window
+    /// manager ignores state requests for an unmapped window, so the request is
+    /// lost. From the third pass on the window is mapped, and the request is
+    /// repeated there once. Windows applies the level as the window is created,
+    /// and there nothing is repeated. Wayland has no request for it at all: there
+    /// the desktop helper from `torii desktop install` keeps the window on top.
+    fn keep_on_top(&mut self, ctx: &egui::Context) {
+        if !cfg!(target_os = "linux") || self.on_top {
+            return;
+        }
+        if ctx.cumulative_pass_nr() < 2 {
+            ctx.request_repaint();
+            return;
+        }
+        self.on_top = true;
+        ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+            egui::WindowLevel::AlwaysOnTop,
+        ));
+    }
+}
+
 /// Resize the window to `height`, keeping its top-left corner where it is.
 ///
-/// Returns whether the current geometry was known yet: before the first frame
-/// reports it there is no width to preserve, so the caller retries.
+/// Returns whether the resize is done. Before the first frame reports the
+/// geometry there is no width to preserve, and on Linux a request is not done
+/// until the window shows the new height (see [`RESIZE_NEEDS_CONFIRMATION`]):
+/// in both cases the caller retries on the next frame.
 pub(crate) fn set_window_height(ctx: &egui::Context, height: f32) -> bool {
-    let Some(width) = ctx.input(|input| input.viewport().inner_rect.map(|rect| rect.width()))
-    else {
+    let Some(size) = inner_size(ctx) else {
         return false;
     };
-    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(width, height)));
+    if resize_confirmed(size.y, height) {
+        return true;
+    }
+    request_inner_size(ctx, egui::vec2(size.x, height));
+    !RESIZE_NEEDS_CONFIRMATION
+}
+
+/// Whether a resize is only done once the window is seen at the new size.
+///
+/// On Linux the compositor answers a request with a configure of its own, and
+/// one it sent before the request arrived (when the window is activated, say)
+/// carries the old size: winit obeys it and the request is lost. So there the
+/// request is repeated each frame until the window reports the size. Windows
+/// applies the request as it is made, and there it is sent once.
+pub(crate) const RESIZE_NEEDS_CONFIRMATION: bool = cfg!(target_os = "linux");
+
+/// Whether the window already has `height`, where a resize must be confirmed.
+pub(crate) fn resize_confirmed(current_height: f32, height: f32) -> bool {
+    RESIZE_NEEDS_CONFIRMATION && (current_height - height).abs() < 1.0
+}
+
+/// The window's current inner size, once the first frame has reported it.
+///
+/// The viewport's inner rectangle also carries the window's position, which
+/// Wayland never tells a client: there it stays unknown for the whole life of
+/// the window. The area egui lays out on is the inner size all the same, so
+/// it stands in when the rectangle is missing.
+pub(crate) fn inner_size(ctx: &egui::Context) -> Option<egui::Vec2> {
+    ctx.input(|input| {
+        input
+            .viewport()
+            .inner_rect
+            .map(|rect| rect.size())
+            .or_else(|| {
+                let screen = input.screen_rect();
+                (screen.width() > 0.0 && screen.height() > 0.0).then(|| screen.size())
+            })
+    })
+}
+
+/// Ask the window manager for a new inner size.
+///
+/// The windows are not resizable by the human, and on Linux winit implements
+/// that by pinning the minimum and maximum size to the size the window opened
+/// with (on X11 and on Wayland alike). The compositor then holds the window to
+/// those bounds and a plain resize request does nothing, so the bounds move
+/// with the size. Windows keeps a fixed frame without any bounds, and there
+/// the request goes out alone.
+pub(crate) fn request_inner_size(ctx: &egui::Context, size: egui::Vec2) {
+    #[cfg(target_os = "linux")]
+    {
+        ctx.send_viewport_cmd(egui::ViewportCommand::MaxInnerSize(size));
+        ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(size));
+    }
+    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
     ctx.request_repaint();
-    true
 }
 
 /// Draw the title bar. `quick` renders the window's own quick actions and is

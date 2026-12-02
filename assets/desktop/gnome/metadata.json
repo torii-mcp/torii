@@ -1,0 +1,7 @@
+{
+  "uuid": "{{UUID}}",
+  "name": "Torii prompt windows",
+  "description": "Keeps Torii's authorization windows above the others and centred as they grow. Installed by `torii desktop install`.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51", "52"],
+  "url": "https://github.com/torii-mcp/torii"
+}

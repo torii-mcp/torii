@@ -25,6 +25,8 @@ Os dois scripts baixam a última release, **conferem o SHA-256 publicado antes d
 
 No Linux, o script não mexe no seu shell rc por padrão: ele imprime a linha do `export PATH` para você colar. Com `--add-to-path`, escreve um bloco marcado no rc do seu shell (`.bashrc`, `.zshrc`, `config.fish` ou `.profile`) e não duplica em execuções seguintes. No Windows, o destino entra no PATH do usuário; abra um novo terminal para enxergá-lo.
 
+No Linux, quando a máquina tem GNOME ou KDE Plasma, o script termina chamando `torii desktop install`: num terminal ele mostra uma lista de marcar com os desktops encontrados; sem terminal, configura todos os encontrados (`--detected`). Veja [Desktops Linux](../guides/linux-desktops.md).
+
 Para passar opções através do pipe, use `sh -s --`:
 
 ```bash

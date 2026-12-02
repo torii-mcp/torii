@@ -28,6 +28,7 @@
 - [Configurar Snowflake](guides/snowflake.md)
 - [Operar e reautenticar](guides/control-plane.md)
 - [Personalizar as janelas](guides/appearance.md)
+- [Desktops Linux](guides/linux-desktops.md)
 - [Integrar agentes e instalar o hook](guides/agents.md)
 
 # Referência

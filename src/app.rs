@@ -65,6 +65,15 @@ async fn run_async(args: Vec<String>) -> Result<i32> {
             crate::config_cli::run(&paths, rest)?;
             Ok(0)
         }
+        #[cfg(target_os = "linux")]
+        [command, rest @ ..] if command == "desktop" => {
+            crate::desktop::run(rest)?;
+            Ok(0)
+        }
+        #[cfg(not(target_os = "linux"))]
+        [command, ..] if command == "desktop" => Err(Error::Usage(
+            "`torii desktop` sets up Linux desktops; on this system the prompt windows need nothing more".into(),
+        )),
         [command, subcommand] if command == "agent" && subcommand == "list" => {
             let mut table = Table::new(&["AGENT", "SUPPORT"]);
             for row in [

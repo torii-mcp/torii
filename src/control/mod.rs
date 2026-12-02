@@ -1,6 +1,9 @@
 mod chrome;
 pub mod gui;
 pub mod preview;
+
+/// Height of a prompt window folded to its title bar.
+pub(crate) use chrome::TITLE_BAR_HEIGHT;
 mod theme;
 
 use crate::error::Result;

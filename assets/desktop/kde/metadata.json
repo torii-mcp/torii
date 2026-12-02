@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "{{ID}}",
+    "Name": "Torii prompt windows",
+    "Description": "Keeps Torii's authorization windows above the others and centred as they grow. Installed by `torii desktop install`.",
+    "License": "AGPL-3.0-or-later",
+    "Website": "https://github.com/torii-mcp/torii"
+  },
+  "X-Plasma-API": "javascript",
+  "X-Plasma-API-Minimum-Version": "6.0",
+  "KPackageStructure": "KWin/Script"
+}

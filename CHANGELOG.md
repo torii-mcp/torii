@@ -85,6 +85,16 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 - `check` como apelido de `status` (`torii target check`, `torii agent check`) e `apply` como
   apelido de `setup` (`torii provider apply`), para quem prefere o verbo. Os nomes antigos
   continuam valendo.
+- `torii desktop install` (Linux): lista de marcar dos desktops encontrados, GNOME e KDE Plasma,
+  com os já configurados marcados; marcado instala ou atualiza, desmarcado remove. Instala uma
+  extensão do GNOME Shell ou um script do KWin que deixa as janelas do Torii por cima, abre
+  centralizadas e mantém o centro ao crescer, como no Windows: no Wayland nenhuma janela consegue
+  isso sozinha. `--detected` configura sem perguntar, `torii desktop status` mostra o estado, e o
+  `install.sh` chama o comando quando acha GNOME ou KDE. As janelas mantêm os ajudantes já
+  instalados em dia com o binário.
+- A janela de credenciais ganhou o botão **Colar atribuições do clipboard e validar** também
+  aberta, igual à barra dobrada. **Validar e usar** virou **Validar**, e **Cancelar** foi para a
+  esquerda.
 
 ### Alterado
 
@@ -105,6 +115,19 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 - A versão do Rust passa a ser fixada em `rust-toolchain.toml` (1.99.0), igual no CI e nas
   máquinas: antes, o CI usava o stable do dia e um lint novo quebrava o build sem aparecer
   localmente. O `AGENTS.md` pede que cada sessão de trabalho avalie atualizá-la.
+
+### Corrigido
+
+- Linux: as janelas não mudavam de tamanho. O winit trava o mínimo e o máximo no tamanho inicial
+  de uma janela não redimensionável, o Wayland não informa a posição de que a medida dependia, e
+  o GNOME desfazia o pedido com um `configure` próprio. Agora os limites acompanham o tamanho, a
+  medida vem da área do egui e o pedido se repete até a janela confirmar.
+- Linux: a janela aparecia como "Desconhecido" no Alt+Tab. Ela anuncia o `app_id` `torii` e
+  grava `~/.local/share/applications/torii.desktop` com nome e ícone.
+- No X11, o "sempre por cima" se perdia porque era pedido antes de a janela aparecer; agora é
+  repetido quando ela está na tela.
+- A janela de autorização tinha teto fixo de 700 pontos e escondia a fileira da duração quando os
+  argumentos ocupavam várias linhas; o teto agora acompanha a altura do monitor.
 
 ## [0.4.0] — 2026-09-04
 

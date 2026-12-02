@@ -262,9 +262,17 @@ fn install_appearance() {
 }
 
 fn native_options(width: f32, height: f32) -> eframe::NativeOptions {
+    let viewport = egui::ViewportBuilder::default();
+    // A Linux desktop names the window in its task switcher from the desktop
+    // entry matching the window's app_id; the icon below is not used there.
+    #[cfg(target_os = "linux")]
+    let viewport = {
+        crate::desktop::refresh();
+        viewport.with_app_id(crate::desktop::APP_ID)
+    };
     eframe::NativeOptions {
         centered: true,
-        viewport: egui::ViewportBuilder::default()
+        viewport: viewport
             .with_inner_size([width, height])
             .with_icon(prompt_icon())
             // The title bar is drawn by Torii (see `super::chrome`): it carries
@@ -308,7 +316,12 @@ const ACCESS_ONCE_HEIGHT: f32 = 360.0;
 const ACCESS_TIMED_EXACT_HEIGHT: f32 = 470.0;
 const ACCESS_TIMED_PREFIX_HEIGHT: f32 = 620.0;
 const ACCESS_DETAILS_EXTRA_HEIGHT: f32 = 90.0;
+/// The cap on the authorization window when the monitor's size is unknown, and
+/// the least it may be when it is known.
 const ACCESS_MAX_HEIGHT: f32 = 700.0;
+/// What the cap leaves of the monitor's height for the desktop's own panels
+/// (the taskbar, GNOME's top bar) and a little room around the window.
+const ACCESS_SCREEN_MARGIN: f32 = 96.0;
 /// Subpixel differences must not make the window chase its own measurement.
 const ACCESS_HEIGHT_TOLERANCE: f32 = 1.0;
 /// Standard durations offered beside the duration field, in minutes.
@@ -349,12 +362,18 @@ fn access_height(timed: bool, prefix: bool, details_open: bool) -> f32 {
 }
 
 /// Height of the authorization window: the selected flow sets a floor, the body
-/// measured on the last frame may raise it, and the cap keeps the window usable
-/// on a small screen. Beyond the cap the body scrolls instead of being cut off.
-fn access_window_height(flow: f32, measured: Option<f32>) -> f32 {
-    measured
-        .map_or(flow, |measured| measured.max(flow))
-        .min(ACCESS_MAX_HEIGHT)
+/// measured on the last frame may raise it, and the cap keeps the window on the
+/// screen. Beyond the cap the body scrolls instead of being cut off.
+///
+/// The cap follows the monitor, less room for the desktop's panels: a body that
+/// fits the screen is shown whole, the duration row at its foot included,
+/// instead of parked under a scroll. It never drops below [`ACCESS_MAX_HEIGHT`],
+/// which also stands in while the monitor's size is unknown.
+fn access_window_height(flow: f32, measured: Option<f32>, monitor_height: Option<f32>) -> f32 {
+    let cap = monitor_height.map_or(ACCESS_MAX_HEIGHT, |monitor| {
+        (monitor - ACCESS_SCREEN_MARGIN).max(ACCESS_MAX_HEIGHT)
+    });
+    measured.map_or(flow, |measured| measured.max(flow)).min(cap)
 }
 
 fn suggested_prefix_len(args: &[String]) -> Option<usize> {
@@ -362,22 +381,22 @@ fn suggested_prefix_len(args: &[String]) -> Option<usize> {
     (boundary >= 2).then_some(boundary)
 }
 
+/// Resize the authorization window to `height`, keeping its vertical center
+/// where the platform lets a client know and move its position. Wayland does
+/// neither, so there the compositor decides where the resized window sits.
 fn request_access_height(ctx: &egui::Context, height: f32) -> bool {
-    let geometry = ctx.input(|input| {
-        let viewport = input.viewport();
-        viewport
-            .inner_rect
-            .zip(viewport.outer_rect)
-            .map(|(inner, outer)| (inner.width(), inner.height(), outer.min))
-    });
-    let Some((width, current_height, outer_min)) = geometry else {
+    let Some(size) = chrome::inner_size(ctx) else {
         return false;
     };
-    let position = centered_resize_position(current_height, outer_min, height);
-    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(position));
-    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(width, height)));
-    ctx.request_repaint();
-    true
+    if chrome::resize_confirmed(size.y, height) {
+        return true;
+    }
+    if let Some(outer_min) = ctx.input(|input| input.viewport().outer_rect.map(|rect| rect.min)) {
+        let position = centered_resize_position(size.y, outer_min, height);
+        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(position));
+    }
+    chrome::request_inner_size(ctx, egui::vec2(size.x, height));
+    !chrome::RESIZE_NEEDS_CONFIRMATION
 }
 
 fn centered_resize_position(
@@ -1002,9 +1021,11 @@ impl AccessApp {
     }
 
     fn sync_window_height(&mut self, ctx: &egui::Context) {
+        let monitor_height = ctx.input(|input| input.viewport().monitor_size.map(|size| size.y));
         let desired = access_window_height(
             access_height(self.timed, self.prefix, self.details_arg.is_some()),
             self.measured_height,
+            monitor_height,
         );
         if (self.requested_height - desired).abs() > ACCESS_HEIGHT_TOLERANCE {
             self.requested_height = desired;
@@ -2262,14 +2283,24 @@ impl eframe::App for AuthApp {
             .show(ctx, |ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add_enabled_ui(!busy, |ui| {
-                        if ui.button("Validar e usar").clicked() {
+                        // The folded bar's one-click action, here too: with the
+                        // values on the clipboard the open form needs no more.
+                        if ui.button(PASTE_AND_VALIDATE_LABEL).clicked() {
+                            self.paste_clipboard();
+                            self.start_validation(ctx);
+                        }
+                        if ui.button("Validar").clicked() {
                             self.start_validation(ctx);
                         }
                     });
-                    ui.add_enabled_ui(!succeeded, |ui| {
-                        if ui.button("Cancelar").clicked() {
-                            close(ctx);
-                        }
+                    // Cancel stands apart at the far left, away from the
+                    // buttons that go ahead.
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.add_enabled_ui(!succeeded, |ui| {
+                            if ui.button("Cancelar").clicked() {
+                                close(ctx);
+                            }
+                        });
                     });
                 });
             });
@@ -2675,21 +2706,41 @@ mod tests {
     #[test]
     fn access_window_height_grows_with_the_measured_body() {
         assert_eq!(
-            access_window_height(ACCESS_ONCE_HEIGHT, None),
+            access_window_height(ACCESS_ONCE_HEIGHT, None, None),
             ACCESS_ONCE_HEIGHT
         );
         assert_eq!(
-            access_window_height(ACCESS_ONCE_HEIGHT, Some(200.0)),
+            access_window_height(ACCESS_ONCE_HEIGHT, Some(200.0), None),
             ACCESS_ONCE_HEIGHT,
             "a short body must not shrink the window below its flow"
         );
         assert_eq!(
-            access_window_height(ACCESS_ONCE_HEIGHT, Some(ACCESS_ONCE_HEIGHT + 70.0)),
+            access_window_height(ACCESS_ONCE_HEIGHT, Some(ACCESS_ONCE_HEIGHT + 70.0), None),
             ACCESS_ONCE_HEIGHT + 70.0
         );
         assert_eq!(
-            access_window_height(ACCESS_TIMED_PREFIX_HEIGHT, Some(2000.0)),
+            access_window_height(ACCESS_TIMED_PREFIX_HEIGHT, Some(2000.0), None),
             ACCESS_MAX_HEIGHT
+        );
+    }
+
+    /// The timed prefix flow with its duration row measures about 740 points:
+    /// on a 1080p screen it must be shown whole, while the window still stops
+    /// short of the screen's edge and never caps below the fixed height.
+    #[test]
+    fn access_window_height_cap_follows_the_monitor() {
+        assert_eq!(
+            access_window_height(ACCESS_TIMED_PREFIX_HEIGHT, Some(741.0), Some(1080.0)),
+            741.0
+        );
+        assert_eq!(
+            access_window_height(ACCESS_TIMED_PREFIX_HEIGHT, Some(2000.0), Some(1080.0)),
+            1080.0 - ACCESS_SCREEN_MARGIN
+        );
+        assert_eq!(
+            access_window_height(ACCESS_TIMED_PREFIX_HEIGHT, Some(2000.0), Some(600.0)),
+            ACCESS_MAX_HEIGHT,
+            "a small monitor keeps the fixed cap"
         );
     }
 

@@ -5,6 +5,8 @@ pub mod config;
 pub mod config_cli;
 pub mod console;
 pub mod control;
+#[cfg(target_os = "linux")]
+pub mod desktop;
 pub mod core;
 pub mod error;
 pub mod help;
